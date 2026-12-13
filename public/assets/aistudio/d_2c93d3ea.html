@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>بوابة تشكيل المجموعات الطلابية | الهندسة المدنية - شعبة D</title>
+    <!-- تحميل خط Cairo العربي -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل مكتبة Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#06080f',
+                            900: '#090d16',
+                            850: '#0e1320',
+                            800: '#131a2b',
+                            700: '#1c253b',
+                        },
+                        brand: {
+                            500: '#6366F1',
+                            600: '#4F46E5',
+                            400: '#818CF8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #F8FAFC;
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        /* تأثير الزجاج المصقول الفخم */
+        .glass-card {
+            background: rgba(19, 26, 43, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+        }
+        .glass-subcard {
+            background: rgba(9, 13, 22, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .glass-pill {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+        /* إضاءة محيطية ناعمة في الخلفية */
+        .ambient-glow-indigo {
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.16) 0%, rgba(9, 13, 22, 0) 70%);
+        }
+        .ambient-glow-sky {
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.12) 0%, rgba(9, 13, 22, 0) 70%);
+        }
+        /* تحسين شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1c253b;
+            border-radius: 9999px;
+        }
+        /* حركات سلسة للألواح السفلية والبطاقات */
+        @keyframes sheetSlideUp {
+            from { transform: translateY(100%); opacity: 0.5; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: translateY(8px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-sheet-up {
+            animation: sheetSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-fade-in {
+            animation: fadeInScale 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .touch-target {
+            min-height: 48px;
+        }
+        .hero-action-btn {
+            min-height: 58px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-12 relative selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- إضاءات محيطية ثابتة في الخلفية (Ambient Glows) -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-32 -right-24 w-96 h-96 rounded-full ambient-glow-indigo blur-2xl"></div>
+        <div class="absolute top-1/3 -left-32 w-80 h-80 rounded-full ambient-glow-sky blur-2xl"></div>
+    </div>
+
+    <!-- 1. شريط محاكاة تبديل الحسابات والأدوار -->
+    <header class="sticky top-0 z-40 bg-obsidian-950/80 backdrop-blur-xl border-b border-white/[0.07]">
+        <div class="max-w-lg mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span class="text-[11px] font-bold text-slate-300">حساب التجربة:</span>
+            </div>
+            
+            <div class="flex items-center gap-1.5 flex-1 justify-end min-w-0">
+                <select id="simAccountSelector" onchange="switchSimulatedAccount(this.value)" 
+                    class="bg-obsidian-800/90 border border-white/10 text-white text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 font-semibold w-full max-w-[235px] truncate shadow-inner">
+                    <!-- يتم تعبئتها ديناميكياً -->
+                </select>
+                
+                <button onclick="confirmResetDemo()" title="إعادة ضبط التجربة"
+                    class="bg-obsidian-800/90 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/10 rounded-xl p-1.5 transition shrink-0">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- حاوية الإشعارات العائمة (Toast Notifications) -->
+    <div id="toastContainer" class="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- المحتوى الرئيسي للتطبيق -->
+    <main id="appContainer" class="relative z-10 flex-1 w-full max-w-lg mx-auto px-4 pt-5">
+        <!-- يتم رسم الواجهة ديناميكياً هنا -->
+    </main>
+
+    <!-- اللوح السفلي المنبثق الانسيابي (Smooth Bottom Sheet / Modal) -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity" onclick="closeModal(event)">
+        <div id="modalContent" class="bg-obsidian-850/95 backdrop-blur-2xl border-t sm:border border-white/10 w-full max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 pb-7 sm:pb-6 shadow-[0_-10px_40px_rgba(0,0,0,0.7)] animate-sheet-up max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <!-- محتوى اللوح السفلي -->
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. البيانات الأولية والتهيئة (Initial Data & State)
+        // ==========================================
+        const MAX_GROUPS = 10;
+        const MAX_MEMBERS_PER_GROUP = 4;
+        const STORAGE_KEY = 'civil_d_luxury_ui_v3';
+
+        const INITIAL_STUDENTS = [
+            { id: 'st_01', name: 'أمير أحمد حمادة أحنيت', uniId: 'CE-2026-014', phone: '07712345678', email: 'ameer@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_02', name: 'سيف الإسلام خضير عباس', uniId: 'CE-2026-022', phone: '07811223344', email: '', authType: 'none', verified: false },
+            { id: 'st_03', name: 'إبراهيم محمد إبراهيم', uniId: 'CE-2026-003', phone: '07723456789', email: 'ibrahim.m@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_04', name: 'براء محمود شريف', uniId: 'CE-2026-008', phone: '07734567890', email: 'baraa.sh@gmail.com', authType: 'gmail', verified: true },
+            { id: 'st_05', name: 'عبدالرحمان راكان جاسم', uniId: 'CE-2026-019', phone: '07845678901', email: 'abdulrahman@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_06', name: 'محمد روكان خلف', uniId: 'CE-2026-031', phone: '07756789012', email: 'mohammed.r@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_07', name: 'عبدالعزيز نومان سعود', uniId: 'CE-2026-027', phone: '07867890123', email: 'abdulaziz.n@gmail.com', authType: 'gmail', verified: true },
+            { id: 'st_08', name: 'مصطفى كامل حسن', uniId: 'CE-2026-035', phone: '07778901234', email: 'mustafa.k@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_09', name: 'علي حسين علوان', uniId: 'CE-2026-011', phone: '07889012345', email: 'ali.h@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_10', name: 'عمر فاروق عبدالجبار', uniId: 'CE-2026-029', phone: '07790123456', email: '', authType: 'none', verified: false },
+            { id: 'st_11', name: 'ياسر عمار طارق', uniId: 'CE-2026-041', phone: '07801234567', email: 'yasser.a@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_12', name: 'نور الهدى صباح مهدي', uniId: 'CE-2026-016', phone: '07711224433', email: 'noor.s@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_13', name: 'زهراء عادل كريم', uniId: 'CE-2026-018', phone: '07822335544', email: 'zahraa.a@gmail.com', authType: 'gmail', verified: true },
+            { id: 'st_14', name: 'مريم سعدون فاضل', uniId: 'CE-2026-025', phone: '07733446655', email: 'mariam.s@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_15', name: 'حيدر باسم محمد', uniId: 'CE-2026-038', phone: '07844557766', email: 'haider.b@st.tu.edu.iq', authType: 'university', verified: true },
+            { id: 'st_16', name: 'أحمد صلاح الدين نوري', uniId: 'CE-2026-005', phone: '07755668877', email: 'ahmed.s@st.tu.edu.iq', authType: 'university', verified: true },
+        ];
+
+        const INITIAL_GROUPS = [
+            {
+                id: 'grp_1',
+                name: 'D-1',
+                leaderId: 'st_03',
+                memberIds: ['st_03', 'st_04'],
+                pendingRequests: ['st_05'],
+                sentInvites: []
+            },
+            {
+                id: 'grp_2',
+                name: 'D-2',
+                leaderId: 'st_12',
+                memberIds: ['st_12', 'st_13', 'st_14'],
+                pendingRequests: [],
+                sentInvites: ['st_01']
+            }
+        ];
+
+        let state = {
+            currentSession: {
+                role: 'student', // 'login_screen' | 'student' | 'admin'
+                studentId: 'st_01',
+                unlinkedGmail: null
+            },
+            activeTask: {
+                stage: 'المرحلة الثانية',
+                section: 'شعبة D',
+                subject: 'مقاومة المواد',
+                type: 'مشروع بروجكت',
+                isOpen: true
+            },
+            students: [],
+            groups: []
+        };
+
+        function loadState() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    state = { ...state, ...parsed };
+                } catch (e) {
+                    resetToDefault(false);
+                }
+            } else {
+                resetToDefault(false);
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function resetToDefault(showNotification = true) {
+            state = {
+                currentSession: {
+                    role: 'student',
+                    studentId: 'st_01',
+                    unlinkedGmail: null
+                },
+                activeTask: {
+                    stage: 'المرحلة الثانية',
+                    section: 'شعبة D',
+                    subject: 'مقاومة المواد',
+                    type: 'مشروع بروجكت',
+                    isOpen: true
+                },
+                students: JSON.parse(JSON.stringify(INITIAL_STUDENTS)),
+                groups: JSON.parse(JSON.stringify(INITIAL_GROUPS))
+            };
+            saveState();
+            renderApp();
+            if (showNotification) {
+                showToast('تمت إعادة ضبط التجربة إلى الوضع الافتراضي', 'info');
+            }
+        }
+
+        function confirmResetDemo() {
+            openModal(`
+                <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-5 sm:hidden"></div>
+                <div class="text-center py-2">
+                    <div class="w-14 h-14 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3.5 border border-rose-500/30 shadow-lg shadow-rose-950/40">
+                        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-base font-extrabold text-white mb-1">إعادة ضبط التجربة؟</h3>
+                    <p class="text-xs text-slate-400 mb-6 leading-relaxed">سيتم إعادة المجموعات وحسابات الطلاب إلى الحالة الافتراضية.</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="closeModal()" class="touch-target rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-bold text-xs transition">إلغاء</button>
+                        <button onclick="closeModal(); resetToDefault(true);" class="touch-target rounded-2xl bg-gradient-to-l from-rose-600 to-rose-500 text-white font-bold text-xs shadow-lg shadow-rose-950/50 transition">نعم، أعد الضبط</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        // ==========================================
+        // 2. شريط المحاكاة وتبديل الحسابات
+        // ==========================================
+        function updateSimulationSelector() {
+            const selector = document.getElementById('simAccountSelector');
+            if (!selector) return;
+
+            let currentVal = '';
+            if (state.currentSession.role === 'admin') {
+                currentVal = 'admin';
+            } else if (state.currentSession.role === 'login_screen') {
+                currentVal = 'login_screen';
+            } else if (state.currentSession.unlinkedGmail) {
+                currentVal = 'unlinked_gmail';
+            } else {
+                currentVal = `student:${state.currentSession.studentId}`;
+            }
+
+            let optionsHtml = `
+                <optgroup label="الأدوار الإدارية والدخول">
+                    <option value="admin" ${currentVal === 'admin' ? 'selected' : ''}>🛡️ ممثل الشعبة / المدير (Admin)</option>
+                    <option value="login_screen" ${currentVal === 'login_screen' ? 'selected' : ''}>🔐 شاشة تسجيل الدخول</option>
+                    <option value="unlinked_gmail" ${currentVal === 'unlinked_gmail' ? 'selected' : ''}>📧 دخول بحساب Gmail غير مرتبط</option>
+                </optgroup>
+                <optgroup label="طلاب ${state.activeTask.section}">
+            `;
+
+            state.students.forEach(st => {
+                const badge = st.authType === 'university' ? 'جامعي' : (st.authType === 'gmail' ? 'Gmail' : 'غير مرتبط');
+                const val = `student:${st.id}`;
+                optionsHtml += `<option value="${val}" ${currentVal === val ? 'selected' : ''}>${st.name} (${badge})</option>`;
+            });
+
+            optionsHtml += `</optgroup>`;
+            selector.innerHTML = optionsHtml;
+        }
+
+        function switchSimulatedAccount(value) {
+            closeModal();
+            if (value === 'admin') {
+                state.currentSession = { role: 'admin', studentId: null, unlinkedGmail: null };
+                showToast('تم فتح لوحة تحكم ممثل الشعبة', 'info');
+            } else if (value === 'login_screen') {
+                state.currentSession = { role: 'login_screen', studentId: null, unlinkedGmail: null };
+            } else if (value === 'unlinked_gmail') {
+                state.currentSession = { role: 'student', studentId: null, unlinkedGmail: 'saif.k@gmail.com' };
+            } else if (value.startsWith('student:')) {
+                const stId = value.split(':')[1];
+                state.currentSession = { role: 'student', studentId: stId, unlinkedGmail: null };
+            }
+            saveState();
+            renderApp();
+        }
+
+        // ==========================================
+        // 3. الدوال المساعدة للمنطق البرمجي
+        // ==========================================
+        function getStudentById(id) {
+            return state.students.find(s => s.id === id);
+        }
+
+        function getStudentInitial(name) {
+            if (!name) return '؟';
+            return name.trim().charAt(0);
+        }
+
+        function getStudentGroup(studentId) {
+            return state.groups.find(g => g.memberIds.includes(studentId));
+        }
+
+        function getStudentPendingGroup(studentId) {
+            return state.groups.find(g => g.pendingRequests.includes(studentId));
+        }
+
+        function getStudentInvites(studentId) {
+            return state.groups.filter(g => g.sentInvites.includes(studentId));
+        }
+
+        function getUnassignedStudents() {
+            const assignedIds = new Set();
+            state.groups.forEach(g => g.memberIds.forEach(id => assignedIds.add(id)));
+            return state.students.filter(s => !assignedIds.has(s.id));
+        }
+
+        function getNextAvailableGroupName() {
+            const existingNames = new Set(state.groups.map(g => g.name));
+            for (let i = 1; i <= MAX_GROUPS; i++) {
+                const candidate = `D-${i}`;
+                if (!existingNames.has(candidate)) {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        // ==========================================
+        // 4. إجراءات تسجيل الدخول وربط الحساب
+        // ==========================================
+        function handleSimulateUniLogin() {
+            state.currentSession = { role: 'student', studentId: 'st_01', unlinkedGmail: null };
+            saveState();
+            renderApp();
+            showToast('تم الدخول وتوثيق الاسم عبر الإيميل الجامعي', 'success');
+        }
+
+        function handleSimulateGmailLogin() {
+            const emailInput = document.getElementById('loginGmailInput');
+            const emailVal = emailInput ? emailInput.value.trim().toLowerCase() : 'saif.k@gmail.com';
+            
+            if (!emailVal || !emailVal.includes('@')) {
+                showToast('يرجى إدخال بريد إلكتروني صحيح', 'error');
+                return;
+            }
+
+            const existingStudent = state.students.find(s => s.email.toLowerCase() === emailVal);
+            if (existingStudent) {
+                state.currentSession = { role: 'student', studentId: existingStudent.id, unlinkedGmail: null };
+                saveState();
+                renderApp();
+                showToast(`مرحباً ${existingStudent.name}`, 'success');
+                return;
+            }
+
+            state.currentSession = { role: 'student', studentId: null, unlinkedGmail: emailVal };
+            saveState();
+            renderApp();
+        }
+
+        function completeGmailLinking() {
+            const selectedId = document.getElementById('linkStudentSelect').value;
+            const uniIdInput = document.getElementById('linkUniIdInput').value.trim();
+            const phoneInput = document.getElementById('linkPhoneInput').value.trim();
+
+            if (!selectedId) {
+                showToast('يرجى اختيار اسمك الكامل من القائمة', 'error');
+                return;
+            }
+
+            const student = getStudentById(selectedId);
+            if (!student) return;
+
+            if (student.email && student.verified) {
+                showToast('هذا الاسم مرتبط مسبقاً بحساب آخر!', 'error');
+                return;
+            }
+
+            student.email = state.currentSession.unlinkedGmail;
+            student.authType = 'gmail';
+            student.verified = true;
+            if (uniIdInput) student.uniId = uniIdInput;
+            if (phoneInput) student.phone = phoneInput;
+
+            state.currentSession = { role: 'student', studentId: student.id, unlinkedGmail: null };
+            saveState();
+            renderApp();
+            showToast(`تم ربط حساب Gmail باسمك (${student.name}) بنجاح`, 'success');
+        }
+
+        // ==========================================
+        // 5. الألواح السفلية (Bottom Sheets) للانضمام والإنشاء
+        // ==========================================
+        function openJoinBottomSheet() {
+            const studentId = state.currentSession.studentId;
+            const pendingGroup = getStudentPendingGroup(studentId);
+            const sortedGroups = [...state.groups].sort((a, b) => a.name.localeCompare(b.name));
+
+            let groupsHtml = '';
+            if (sortedGroups.length === 0) {
+                groupsHtml = `
+                    <div class="text-center py-8 px-4 glass-subcard rounded-2xl">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="folder-plus" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-bold text-white mb-1">لا توجد مجموعات منشأة بعد</p>
+                        <p class="text-xs text-slate-400 mb-4">كن المبادر وأنشئ المجموعة الأولى (D-1) الآن.</p>
+                        <button onclick="closeModal(); openCreateBottomSheet();" class="touch-target px-5 py-2.5 rounded-xl bg-gradient-to-l from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-lg shadow-indigo-950/50">
+                            إنشاء مجموعة D-1
+                        </button>
+                    </div>
+                `;
+            } else {
+                groupsHtml = `
+                    <div class="space-y-2.5 overflow-y-auto max-h-[55vh] pr-0.5">
+                        ${sortedGroups.map(grp => {
+                            const leader = getStudentById(grp.leaderId);
+                            const isFull = grp.memberIds.length >= MAX_MEMBERS_PER_GROUP;
+                            const isPending = pendingGroup && pendingGroup.id === grp.id;
+                            const fillPercent = Math.round((grp.memberIds.length / MAX_MEMBERS_PER_GROUP) * 100);
+
+                            return `
+                                <div class="glass-subcard rounded-2xl p-3.5 transition ${isPending ? 'border-amber-500/40 bg-amber-500/5' : 'hover:border-white/15'}">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-sky-500/10 border border-indigo-400/25 text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                                                ${grp.name}
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-2">
+                                                    <h4 class="text-sm font-extrabold text-white">مجموعة ${grp.name}</h4>
+                                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isFull ? 'bg-rose-500/15 text-rose-400' : 'bg-emerald-500/15 text-emerald-400'}">
+                                                        ${grp.memberIds.length}/${MAX_MEMBERS_PER_GROUP}
+                                                    </span>
+                                                </div>
+                                                <p class="text-xs text-slate-400 truncate mt-0.5 flex items-center gap-1">
+                                                    <i data-lucide="crown" class="w-3 h-3 text-amber-400 shrink-0"></i>
+                                                    <span class="truncate">${leader ? leader.name : ''}</span>
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="shrink-0">
+                                            ${isPending ? `
+                                                <button onclick="cancelJoinRequest('${grp.id}')" class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold hover:bg-amber-500/25 transition">
+                                                    قيد الانتظار (إلغاء)
+                                                </button>
+                                            ` : isFull ? `
+                                                <span class="px-3 py-2 rounded-xl bg-white/5 text-slate-500 text-xs font-bold inline-block">
+                                                    مكتملة
+                                                </span>
+                                            ` : `
+                                                <button onclick="requestToJoinGroup('${grp.id}')" ${!state.activeTask.isOpen ? 'disabled' : ''}
+                                                    class="touch-target px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-white text-xs font-bold shadow-md shadow-indigo-950/50 transition active:scale-95">
+                                                    طلب انضمام
+                                                </button>
+                                            `}
+                                        </div>
+                                    </div>
+                                    <!-- شريط تقدم مصغر -->
+                                    <div class="w-full h-1 bg-white/5 rounded-full overflow-hidden mt-3">
+                                        <div class="h-full rounded-full ${isFull ? 'bg-rose-500' : 'bg-gradient-to-l from-indigo-500 to-sky-400'}" style="width: ${fillPercent}%"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+
+            openModal(`
+                <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-4 sm:hidden"></div>
+                <div class="flex items-center justify-between pb-3.5 border-b border-white/[0.08] mb-3.5">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4 text-sky-400"></i>
+                            المجموعات المتاحة في ${state.activeTask.section}
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">اختر مجموعة غير مكتملة لإرسال طلب انضمام لقائدها</p>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                ${groupsHtml}
+            `);
+        }
+
+        function openCreateBottomSheet() {
+            const student = getStudentById(state.currentSession.studentId);
+            const nextGroupName = getNextAvailableGroupName();
+
+            if (!nextGroupName) {
+                openModal(`
+                    <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-4 sm:hidden"></div>
+                    <div class="text-center py-4">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3 border border-rose-500/30">
+                            <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-extrabold text-white mb-1">اكتمل الحد الأقصى للمجموعات</h3>
+                        <p class="text-xs text-slate-400 mb-5">تم إنشاء جميع المجموعات المسموحة (${MAX_GROUPS} مجموعات). يرجى الانضمام لإحدى المجموعات المتاحة.</p>
+                        <button onclick="closeModal(); openJoinBottomSheet();" class="w-full touch-target rounded-2xl bg-indigo-600 text-white text-xs font-bold">
+                            عرض المجموعات المتاحة
+                        </button>
+                    </div>
+                `);
+                return;
+            }
+
+            openModal(`
+                <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-4 sm:hidden"></div>
+                <div class="flex items-center justify-between pb-3.5 border-b border-white/[0.08] mb-4">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400"></i>
+                            إنشاء مجموعة جديدة
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">سيتم تعيينك كقائد (Admin) للمجموعة تلقائياً</p>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- بطاقة الرقم التسلسلي التلقائي -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-l from-indigo-500/15 via-violet-500/10 to-transparent border border-indigo-400/30 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold text-indigo-200 block">رمز المجموعة المخصص لك</span>
+                            <span class="text-[11px] text-slate-400">تسلسل تلقائي لـ ${state.activeTask.section}</span>
+                        </div>
+                        <span class="px-4 py-2 rounded-xl bg-indigo-500/25 border border-indigo-400/40 text-white font-extrabold text-lg tracking-wider shadow-inner">
+                            ${nextGroupName}
+                        </span>
+                    </div>
+
+                    <!-- حقول اختيارية -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">الرقم الجامعي (اختياري)</label>
+                            <input type="text" id="sheetUniId" value="${student.uniId || ''}"
+                                placeholder="CE-2026-014" dir="ltr"
+                                class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-indigo-500 text-left">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">رقم الهاتف / تيليجرام</label>
+                            <input type="tel" id="sheetPhone" value="${student.phone || ''}"
+                                placeholder="077XXXXXXXX" dir="ltr"
+                                class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-indigo-500 text-left">
+                        </div>
+                    </div>
+
+                    <button onclick="createNewGroup()" ${!state.activeTask.isOpen ? 'disabled' : ''}
+                        class="w-full touch-target rounded-2xl bg-gradient-to-l from-indigo-600 via-indigo-500 to-violet-600 hover:brightness-110 disabled:opacity-40 text-white font-extrabold text-sm py-3.5 shadow-lg shadow-indigo-950/70 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>تأكيد وإنشاء المجموعة (${nextGroupName})</span>
+                    </button>
+                </div>
+            `);
+        }
+
+        function createNewGroup() {
+            if (!state.activeTask.isOpen) {
+                showToast('عذراً، انتهى وقت التسجيل لهذه المادة.', 'error');
+                return;
+            }
+
+            const studentId = state.currentSession.studentId;
+            const student = getStudentById(studentId);
+            const uniInput = document.getElementById('sheetUniId');
+            const phoneInput = document.getElementById('sheetPhone');
+            if (student) {
+                if (uniInput) student.uniId = uniInput.value.trim();
+                if (phoneInput) student.phone = phoneInput.value.trim();
+            }
+
+            if (getStudentGroup(studentId)) {
+                showToast('أنت منضم بالفعل إلى مجموعة!', 'error');
+                return;
+            }
+
+            const nextName = getNextAvailableGroupName();
+            if (!nextName) {
+                showToast(`تم الوصول للحد الأقصى (${MAX_GROUPS} مجموعات).`, 'error');
+                return;
+            }
+
+            state.groups.forEach(g => {
+                g.pendingRequests = g.pendingRequests.filter(id => id !== studentId);
+                g.sentInvites = g.sentInvites.filter(id => id !== studentId);
+            });
+
+            state.groups.push({
+                id: 'grp_' + Date.now(),
+                name: nextName,
+                leaderId: studentId,
+                memberIds: [studentId],
+                pendingRequests: [],
+                sentInvites: []
+            });
+
+            closeModal();
+            saveState();
+            renderApp();
+            showToast(`تم إنشاء المجموعة (${nextName}) وأصبحت قائدها تلقائياً`, 'success');
+        }
+
+        function requestToJoinGroup(groupId) {
+            if (!state.activeTask.isOpen) {
+                showToast('عذراً، انتهى وقت التسجيل لهذه المادة.', 'error');
+                return;
+            }
+
+            const studentId = state.currentSession.studentId;
+            if (getStudentGroup(studentId)) {
+                showToast('أنت عضو في مجموعة بالفعل!', 'error');
+                return;
+            }
+
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            if (group.memberIds.length >= MAX_MEMBERS_PER_GROUP) {
+                showToast('المجموعة مكتملة العدد!', 'error');
+                return;
+            }
+
+            state.groups.forEach(g => {
+                g.pendingRequests = g.pendingRequests.filter(id => id !== studentId);
+            });
+
+            if (!group.pendingRequests.includes(studentId)) {
+                group.pendingRequests.push(studentId);
+            }
+
+            saveState();
+            openJoinBottomSheet();
+            renderApp();
+            showToast(`تم إرسال طلب الانضمام إلى قائد ${group.name}`, 'success');
+        }
+
+        function cancelJoinRequest(groupId) {
+            const studentId = state.currentSession.studentId;
+            const group = state.groups.find(g => g.id === groupId);
+            if (group) {
+                group.pendingRequests = group.pendingRequests.filter(id => id !== studentId);
+                saveState();
+                if (!document.getElementById('modalOverlay').classList.contains('hidden')) {
+                    openJoinBottomSheet();
+                }
+                renderApp();
+                showToast('تم إلغاء طلب الانضمام', 'info');
+            }
+        }
+
+        function handleMemberRequest(groupId, targetStudentId, accept) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            group.pendingRequests = group.pendingRequests.filter(id => id !== targetStudentId);
+
+            if (accept) {
+                if (group.memberIds.length >= MAX_MEMBERS_PER_GROUP) {
+                    showToast('المجموعة مكتملة العدد (4 طلاب).', 'error');
+                    saveState();
+                    renderApp();
+                    return;
+                }
+                if (getStudentGroup(targetStudentId)) {
+                    showToast('الطالب انضم لمجموعة أخرى بالفعل.', 'warning');
+                    saveState();
+                    renderApp();
+                    return;
+                }
+                group.memberIds.push(targetStudentId);
+                state.groups.forEach(g => {
+                    g.pendingRequests = g.pendingRequests.filter(id => id !== targetStudentId);
+                    g.sentInvites = g.sentInvites.filter(id => id !== targetStudentId);
+                });
+                const st = getStudentById(targetStudentId);
+                showToast(`تم قبول ${st ? st.name : 'الطالب'} في ${group.name}`, 'success');
+            } else {
+                showToast('تم رفض الطلب', 'info');
+            }
+
+            saveState();
+            renderApp();
+        }
+
+        function openQuickInviteModal(groupId) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            const unassigned = getUnassignedStudents();
+
+            openModal(`
+                <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-4 sm:hidden"></div>
+                <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4 text-indigo-400"></i>
+                            دعوة زميل إلى ${group.name}
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">طلاب الشعبة غير المنضمين (${unassigned.length} متاح)</p>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="my-3 relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="inviteSearchInput" onkeyup="filterInviteList('${group.id}')" 
+                        placeholder="ابحث باسم الطالب..." 
+                        class="w-full bg-obsidian-900 border border-white/10 rounded-xl pr-10 pl-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div id="inviteStudentsList" class="overflow-y-auto space-y-2 flex-1 min-h-[190px]">
+                    ${renderInviteListItems(group, unassigned, '')}
+                </div>
+            `);
+        }
+
+        function renderInviteListItems(group, unassignedList, query) {
+            const filtered = unassignedList.filter(s => s.name.includes(query.trim()));
+            if (filtered.length === 0) {
+                return `<div class="text-center py-8 text-slate-400 text-xs">لا يوجد طلاب متاحون بهذا الاسم.</div>`;
+            }
+
+            return filtered.map(st => {
+                const isInvited = group.sentInvites.includes(st.id);
+                return `
+                    <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl glass-subcard">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                ${getStudentInitial(st.name)}
+                            </div>
+                            <p class="text-xs font-bold text-white truncate">${st.name}</p>
+                        </div>
+                        ${isInvited ? `
+                            <button onclick="cancelSentInvite('${group.id}', '${st.id}')" 
+                                class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold shrink-0">
+                                إلغاء الدعوة
+                            </button>
+                        ` : `
+                            <button onclick="sendGroupInvite('${group.id}', '${st.id}')" 
+                                class="px-3.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-bold shrink-0 transition">
+                                إرسال دعوة
+                            </button>
+                        `}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterInviteList(groupId) {
+            const group = state.groups.find(g => g.id === groupId);
+            const query = document.getElementById('inviteSearchInput').value;
+            const unassigned = getUnassignedStudents();
+            document.getElementById('inviteStudentsList').innerHTML = renderInviteListItems(group, unassigned, query);
+        }
+
+        function sendGroupInvite(groupId, targetStudentId) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+            if (group.memberIds.length >= MAX_MEMBERS_PER_GROUP) {
+                showToast('المجموعة مكتملة العدد!', 'error');
+                return;
+            }
+            if (!group.sentInvites.includes(targetStudentId)) {
+                group.sentInvites.push(targetStudentId);
+                saveState();
+                filterInviteList(groupId);
+                renderApp();
+                showToast('تم إرسال الدعوة بنجاح', 'success');
+            }
+        }
+
+        function cancelSentInvite(groupId, targetStudentId) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+            group.sentInvites = group.sentInvites.filter(id => id !== targetStudentId);
+            saveState();
+            filterInviteList(groupId);
+            renderApp();
+        }
+
+        function respondToInvite(groupId, accept) {
+            const studentId = state.currentSession.studentId;
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            group.sentInvites = group.sentInvites.filter(id => id !== studentId);
+
+            if (accept) {
+                if (group.memberIds.length >= MAX_MEMBERS_PER_GROUP) {
+                    showToast('اكتمل عدد أعضاء المجموعة.', 'error');
+                    saveState();
+                    renderApp();
+                    return;
+                }
+                group.memberIds.push(studentId);
+                state.groups.forEach(g => {
+                    g.pendingRequests = g.pendingRequests.filter(id => id !== studentId);
+                    g.sentInvites = g.sentInvites.filter(id => id !== studentId);
+                });
+                showToast(`تم انضمامك إلى ${group.name}`, 'success');
+            } else {
+                showToast('تم رفض الدعوة', 'info');
+            }
+
+            saveState();
+            renderApp();
+        }
+
+        function leaveOrDisbandGroup(groupId) {
+            const studentId = state.currentSession.studentId;
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            group.memberIds = group.memberIds.filter(id => id !== studentId);
+            if (group.memberIds.length === 0) {
+                state.groups = state.groups.filter(g => g.id !== groupId);
+                showToast(`تم حذف المجموعة ${group.name}`, 'info');
+            } else {
+                if (group.leaderId === studentId) {
+                    group.leaderId = group.memberIds[0];
+                }
+                showToast(`تمت مغادرة ${group.name}`, 'info');
+            }
+            saveState();
+            renderApp();
+        }
+
+        // ==========================================
+        // 6. إجراءات ممثل الشعبة (Admin)
+        // ==========================================
+        function updateActiveTaskByAdmin() {
+            const subjectVal = document.getElementById('adminSubjectInput').value.trim();
+            const typeVal = document.getElementById('adminTypeSelect').value;
+            const isOpenVal = document.getElementById('adminIsOpenCheck').checked;
+
+            if (!subjectVal) {
+                showToast('يرجى كتابة اسم المادة المطلوبة', 'error');
+                return;
+            }
+
+            state.activeTask.subject = subjectVal;
+            state.activeTask.type = typeVal;
+            state.activeTask.isOpen = isOpenVal;
+            saveState();
+            renderApp();
+            showToast('تم تحديث المادة ونوع العمل المطلوب لليوم بنجاح', 'success');
+        }
+
+        function autoDistributeRemaining() {
+            let unassigned = getUnassignedStudents();
+
+            if (unassigned.length === 0) {
+                showToast('جميع طلاب الشعبة منضمون لمجموعات بالفعل!', 'info');
+                return;
+            }
+
+            for (let i = unassigned.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [unassigned[i], unassigned[j]] = [unassigned[j], unassigned[i]];
+            }
+
+            let assignedCount = 0;
+            let newGroupsCreated = 0;
+
+            const existingGroups = [...state.groups].sort((a, b) => a.name.localeCompare(b.name));
+            for (const grp of existingGroups) {
+                while (grp.memberIds.length < MAX_MEMBERS_PER_GROUP && unassigned.length > 0) {
+                    const nextStudent = unassigned.shift();
+                    grp.memberIds.push(nextStudent.id);
+                    assignedCount++;
+                }
+                grp.pendingRequests = [];
+                grp.sentInvites = [];
+            }
+
+            while (unassigned.length > 0) {
+                const nextName = getNextAvailableGroupName();
+                if (!nextName) break;
+
+                const chunk = unassigned.splice(0, MAX_MEMBERS_PER_GROUP);
+                state.groups.push({
+                    id: 'grp_auto_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                    name: nextName,
+                    leaderId: chunk[0].id,
+                    memberIds: chunk.map(s => s.id),
+                    pendingRequests: [],
+                    sentInvites: []
+                });
+                assignedCount += chunk.length;
+                newGroupsCreated++;
+            }
+
+            state.activeTask.isOpen = false;
+            saveState();
+            renderApp();
+            showToast(`تم توزيع ${assignedCount} طالب وإنشاء ${newGroupsCreated} مجموعات عشوائياً`, 'success');
+        }
+
+        function unlinkStudentAccount(studentId) {
+            const student = getStudentById(studentId);
+            if (!student) return;
+            student.email = '';
+            student.authType = 'none';
+            student.verified = false;
+            saveState();
+            renderApp();
+            showToast(`تم فك ارتباط حساب (${student.name})`, 'info');
+        }
+
+        function adminMoveStudent(studentId, targetGroupId) {
+            state.groups.forEach(g => {
+                g.memberIds = g.memberIds.filter(id => id !== studentId);
+                g.pendingRequests = g.pendingRequests.filter(id => id !== studentId);
+                g.sentInvites = g.sentInvites.filter(id => id !== studentId);
+            });
+            state.groups = state.groups.filter(g => g.memberIds.length > 0);
+
+            if (targetGroupId !== 'none') {
+                const targetGroup = state.groups.find(g => g.id === targetGroupId);
+                if (targetGroup) {
+                    targetGroup.memberIds.push(studentId);
+                }
+            }
+            state.groups.forEach(g => {
+                if (!g.memberIds.includes(g.leaderId) && g.memberIds.length > 0) {
+                    g.leaderId = g.memberIds[0];
+                }
+            });
+
+            saveState();
+            renderApp();
+            showToast('تم تحديث مجموعة الطالب', 'success');
+        }
+
+        // ==========================================
+        // 7. بناء واجهات العرض (Luxury UI Rendering)
+        // ==========================================
+        function renderApp() {
+            updateSimulationSelector();
+            const container = document.getElementById('appContainer');
+
+            if (state.currentSession.role === 'login_screen') {
+                container.innerHTML = renderLoginScreen();
+            } else if (state.currentSession.role === 'student' && state.currentSession.unlinkedGmail) {
+                container.innerHTML = renderGmailLinkingScreen();
+            } else if (state.currentSession.role === 'admin') {
+                container.innerHTML = renderAdminDashboard();
+            } else {
+                container.innerHTML = renderLuxuryStudentView();
+            }
+
+            lucide.createIcons();
+        }
+
+        // أ) شاشة تسجيل الدخول
+        function renderLoginScreen() {
+            return `
+                <div class="mt-4 animate-fade-in">
+                    <div class="glass-card rounded-[28px] p-6">
+                        <div class="text-center mb-6">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-sky-500/10 border border-indigo-400/25 text-indigo-400 flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-indigo-950/50">
+                                <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+                            </div>
+                            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full glass-pill text-indigo-300 text-xs font-bold mb-2.5">
+                                <span>${state.activeTask.stage}</span>
+                                <span class="text-white/20">•</span>
+                                <span>${state.activeTask.section}</span>
+                            </div>
+                            <h1 class="text-xl font-extrabold text-white tracking-tight">بوابة تشكيل المجموعات</h1>
+                            <p class="text-xs text-slate-400 mt-1">مادة اليوم: <span class="text-white font-bold">${state.activeTask.subject}</span> (${state.activeTask.type})</p>
+                        </div>
+
+                        <button onclick="handleSimulateUniLogin()" 
+                            class="w-full hero-action-btn rounded-2xl bg-gradient-to-l from-emerald-600 to-teal-600 hover:brightness-110 text-white font-bold text-sm px-4 flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-950/60 transition active:scale-[0.98] mb-5">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                            <span>تسجيل الدخول بالإيميل الجامعي</span>
+                        </button>
+
+                        <div class="relative flex py-1.5 items-center">
+                            <div class="flex-grow border-t border-white/10"></div>
+                            <span class="flex-shrink mx-3 text-[11px] font-semibold text-slate-400">أو بحساب Gmail الشخصي</span>
+                            <div class="flex-grow border-t border-white/10"></div>
+                        </div>
+
+                        <div class="mt-4 space-y-3">
+                            <input type="email" id="loginGmailInput" value="saif.k@gmail.com" dir="ltr"
+                                placeholder="example@gmail.com"
+                                class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-2xl px-4 text-sm text-white focus:outline-none focus:border-indigo-500 text-left">
+                            <button onclick="handleSimulateGmailLogin()" 
+                                class="w-full touch-target rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 hover:brightness-110 text-white font-bold text-sm px-4 py-3 flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/60 transition active:scale-[0.98]">
+                                <i data-lucide="mail" class="w-4 h-4"></i>
+                                <span>متابعة بحساب Gmail</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ب) شاشة ربط حساب Gmail الشخصي
+        function renderGmailLinkingScreen() {
+            const gmail = state.currentSession.unlinkedGmail;
+            return `
+                <div class="mt-2 animate-fade-in">
+                    <div class="glass-card rounded-[28px] p-5 sm:p-6">
+                        <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-400/25 mb-5">
+                            <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="link-2" class="w-5 h-5"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs text-sky-300 font-extrabold">ربط حساب Gmail الشخصي</p>
+                                <p class="text-[11px] text-slate-300 truncate mt-0.5" dir="ltr">${gmail}</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-200 mb-1.5">اختر اسمك الكامل من قائمة ${state.activeTask.section} <span class="text-rose-400">*</span></label>
+                                <select id="linkStudentSelect" class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-2xl px-3.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                                    <option value="">-- اختر اسمك الكامل --</option>
+                                    ${state.students.map(s => {
+                                        const isLocked = s.verified && s.email;
+                                        return `<option value="${s.id}" ${isLocked ? 'disabled' : ''}>
+                                            ${s.name} ${isLocked ? '🔒 (محجوز)' : ''}
+                                        </option>`;
+                                    }).join('')}
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">الرقم الجامعي</label>
+                                    <input type="text" id="linkUniIdInput" placeholder="CE-2026-022" dir="ltr"
+                                        class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-indigo-500 text-left">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">رقم الهاتف</label>
+                                    <input type="tel" id="linkPhoneInput" placeholder="077XXXXXXXX" dir="ltr"
+                                        class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-indigo-500 text-left">
+                                </div>
+                            </div>
+
+                            <button onclick="completeGmailLinking()" 
+                                class="w-full hero-action-btn rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-indigo-950/60 transition active:scale-[0.98]">
+                                تأكيد وربط الحساب
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ج) الواجهة الرئيسية الفخمة للطالب (Hero Card + 2 Big Action Buttons / Luxury Group View)
+        function renderLuxuryStudentView() {
+            const student = getStudentById(state.currentSession.studentId) || state.students[0];
+            const myGroup = getStudentGroup(student.id);
+            const pendingGroup = getStudentPendingGroup(student.id);
+            const myInvites = getStudentInvites(student.id);
+
+            const authBadge = student.authType === 'gmail'
+                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-400/25 text-[11px] font-bold text-sky-300">
+                     <i data-lucide="badge-check" class="w-3.5 h-3.5 text-sky-400"></i> موثق بحساب Gmail
+                   </span>`
+                : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[11px] font-bold text-emerald-300">
+                     <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i> موثق بالإيميل الجامعي
+                   </span>`;
+
+            return `
+                <div class="space-y-4 animate-fade-in">
+                    
+                    <!-- 1. البطاقة الرئيسية للطالب والمادة (Hero Student & Task Card) -->
+                    <section class="glass-card rounded-[28px] p-5 relative overflow-hidden">
+                        <!-- لمعة خفيفة في زاوية البطاقة -->
+                        <div class="absolute -top-12 -left-12 w-32 h-32 rounded-full bg-indigo-500/10 blur-xl pointer-events-none"></div>
+
+                        <!-- صف بيانات الطالب مع الصورة الرمزية Avatar -->
+                        <div class="flex items-center gap-3.5 pb-4 border-b border-white/[0.07]">
+                            <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 p-[1.5px] shrink-0 shadow-lg shadow-indigo-950/60">
+                                <div class="w-full h-full rounded-[14px] bg-obsidian-900 flex items-center justify-center text-lg font-extrabold text-white">
+                                    ${getStudentInitial(student.name)}
+                                </div>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h1 class="text-base sm:text-lg font-extrabold text-white truncate leading-snug">${student.name}</h1>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                    ${authBadge}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- شارات الدراسة (Pills): المرحلة والشعبة -->
+                        <div class="flex items-center gap-2 py-3.5">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-pill text-xs font-bold text-slate-200">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                ${state.activeTask.stage}
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-pill text-xs font-bold text-slate-200">
+                                <i data-lucide="bookmark" class="w-3.5 h-3.5 text-sky-400"></i>
+                                ${state.activeTask.section}
+                            </span>
+                        </div>
+
+                        <!-- صندوق مهمة اليوم الواحد (Single Active Task) -->
+                        <div class="rounded-2xl bg-gradient-to-l from-indigo-500/15 via-sky-500/10 to-obsidian-900/80 border border-indigo-400/25 p-4">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-[11px] font-bold text-indigo-300 flex items-center gap-1.5">
+                                    <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                                    المادة المطلوبة لليوم
+                                </span>
+                                ${state.activeTask.isOpen ? `
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[11px] font-bold text-emerald-300">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                        التسجيل مفتوح الآن
+                                    </span>
+                                ` : `
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/25 text-[11px] font-bold text-rose-300">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+                                        التسجيل مغلق
+                                    </span>
+                                `}
+                            </div>
+
+                            <div class="flex items-end justify-between gap-2">
+                                <div>
+                                    <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">${state.activeTask.subject}</h2>
+                                    <p class="text-xs font-bold text-sky-300 mt-0.5 flex items-center gap-1">
+                                        <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
+                                        <span>${state.activeTask.type}</span>
+                                    </p>
+                                </div>
+                                <span class="text-[11px] text-slate-400 glass-pill px-2.5 py-1 rounded-xl shrink-0">
+                                    ${state.groups.length}/${MAX_GROUPS} مجموعات
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- بطاقة إشعار الدعوات الواردة (إن وجدت) -->
+                    ${!myGroup && myInvites.length > 0 ? myInvites.map(invGrp => {
+                        const leader = getStudentById(invGrp.leaderId);
+                        return `
+                            <div class="glass-card rounded-2xl p-4 border-indigo-400/40 bg-gradient-to-l from-indigo-500/15 to-obsidian-850/90 flex items-center justify-between gap-3 animate-fade-in">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 font-extrabold text-xs flex items-center justify-center shrink-0">
+                                        ${invGrp.name}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold text-white">دعوة انضمام لمجموعة ${invGrp.name}</p>
+                                        <p class="text-[11px] text-indigo-200/80 truncate mt-0.5">من القائد: ${leader ? leader.name : ''}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button onclick="respondToInvite('${invGrp.id}', true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition">قبول</button>
+                                    <button onclick="respondToInvite('${invGrp.id}', false)" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold transition">رفض</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('') : ''}
+
+                    <!-- شريط حالة طلب الانضمام المعلق (إن وجد) -->
+                    ${!myGroup && pendingGroup ? `
+                        <div class="glass-card rounded-2xl p-3.5 border-amber-400/35 bg-amber-500/10 flex items-center justify-between gap-2 animate-fade-in">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+                                <p class="text-xs font-bold text-amber-200 truncate">طلبك للانضمام إلى <span class="text-white font-extrabold">${pendingGroup.name}</span> بانتظار موافقة القائد</p>
+                            </div>
+                            <button onclick="cancelJoinRequest('${pendingGroup.id}')" class="px-3 py-1.5 rounded-xl bg-obsidian-900/80 text-amber-300 hover:text-white text-[11px] font-bold shrink-0 border border-amber-400/20">
+                                إلغاء الطلب
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    <!-- 2. المنطقة التفاعلية السفلية: بطاقة الجروب أو زرا الإجراء الرئيسيان -->
+                    ${myGroup ? renderLuxuryGroupCard(myGroup, student.id) : `
+                        <section class="grid grid-cols-2 gap-3 pt-1">
+                            <!-- زر انضمام لمجموعة -->
+                            <button onclick="openJoinBottomSheet()" 
+                                class="hero-action-btn rounded-2xl glass-card hover:border-sky-400/40 hover:bg-obsidian-800/90 text-white font-extrabold text-sm px-3 flex flex-col items-center justify-center gap-1 transition-all duration-200 active:scale-[0.97] group">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="users" class="w-5 h-5 text-sky-400 group-hover:scale-110 transition-transform"></i>
+                                    <span>انضمام لمجموعة</span>
+                                </div>
+                                <span class="text-[10px] font-semibold text-slate-400">${state.groups.length} مجموعات مسجلة</span>
+                            </button>
+
+                            <!-- زر إنشاء مجموعة -->
+                            <button onclick="openCreateBottomSheet()" ${!state.activeTask.isOpen ? 'disabled' : ''}
+                                class="hero-action-btn rounded-2xl bg-gradient-to-l from-indigo-600 via-indigo-500 to-violet-600 hover:brightness-110 disabled:opacity-45 text-white font-extrabold text-sm px-3 flex flex-col items-center justify-center gap-1 shadow-[0_10px_25px_-5px_rgba(99,102,241,0.5)] transition-all duration-200 active:scale-[0.97] group">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="plus-circle" class="w-5 h-5 text-white group-hover:rotate-90 transition-transform duration-300"></i>
+                                    <span>إنشاء مجموعة</span>
+                                </div>
+                                <span class="text-[10px] font-semibold text-indigo-100/85">تلقائي (${getNextAvailableGroupName() || 'مكتمل'})</span>
+                            </button>
+                        </section>
+                    `}
+                </div>
+            `;
+        }
+
+        // بطاقة الجروب الفخمة بعد الانضمام أو الإنشاء
+        function renderLuxuryGroupCard(group, currentStudentId) {
+            const isLeader = group.leaderId === currentStudentId;
+            const isFull = group.memberIds.length >= MAX_MEMBERS_PER_GROUP;
+            const progressPercent = Math.round((group.memberIds.length / MAX_MEMBERS_PER_GROUP) * 100);
+
+            return `
+                <section class="glass-card rounded-[28px] p-5 space-y-4 border-indigo-400/25 animate-fade-in">
+                    <!-- رأس بطاقة المجموعة ورقمها الكبير -->
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-indigo-950/70 tracking-wide shrink-0">
+                                ${group.name}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-base font-extrabold text-white">مجموعتك الحالية</h3>
+                                    ${isLeader ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-extrabold text-amber-300">أنت القائد</span>` : ''}
+                                </div>
+                                <p class="text-xs font-bold text-slate-300 mt-1">
+                                    ${group.memberIds.length} / ${MAX_MEMBERS_PER_GROUP} طلاب
+                                    <span class="text-slate-500 mx-1">•</span>
+                                    <span class="${isFull ? 'text-emerald-400' : 'text-sky-400'}">${isFull ? 'مكتملة العدد' : 'متاح للإضافة'}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        ${isLeader && !isFull && state.activeTask.isOpen ? `
+                            <button onclick="openQuickInviteModal('${group.id}')" 
+                                class="px-3.5 py-2.5 rounded-xl bg-gradient-to-l from-indigo-600 to-sky-600 hover:brightness-110 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-indigo-950/60 transition active:scale-95 shrink-0">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                <span>دعوة زميل</span>
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <!-- شريط التقدم البصري لعدد الأعضاء -->
+                    <div class="w-full h-2 bg-obsidian-900 rounded-full overflow-hidden border border-white/5">
+                        <div class="h-full rounded-full transition-all duration-500 ${isFull ? 'bg-gradient-to-l from-emerald-500 to-teal-400' : 'bg-gradient-to-l from-indigo-500 via-sky-500 to-cyan-400'}" style="width: ${progressPercent}%"></div>
+                    </div>
+
+                    <!-- قائمة الأعضاء بأسلوب البطاقات المصغرة -->
+                    <div class="space-y-2 pt-1">
+                        ${group.memberIds.map((mId, idx) => {
+                            const member = getStudentById(mId);
+                            const isL = mId === group.leaderId;
+                            return `
+                                <div class="flex items-center justify-between p-3 rounded-2xl glass-subcard ${isL ? 'border-amber-400/25 bg-amber-500/[0.04]' : ''}">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-8 h-8 rounded-xl ${isL ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30' : 'bg-white/5 text-slate-300'} font-extrabold text-xs flex items-center justify-center shrink-0">
+                                            ${idx + 1}
+                                        </div>
+                                        <span class="text-xs sm:text-sm font-bold text-white truncate">${member ? member.name : mId}</span>
+                                    </div>
+                                    ${isL ? `
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-[11px] font-extrabold text-amber-300 shrink-0">
+                                            <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-400"></i>
+                                            القائد
+                                        </span>
+                                    ` : `
+                                        <span class="text-[11px] font-semibold text-slate-400 shrink-0">عضو</span>
+                                    `}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- طلبات الانضمام الواردة للقائد مع أزرار قبول/رفض دائرية -->
+                    ${isLeader && group.pendingRequests.length > 0 ? `
+                        <div class="pt-3.5 border-t border-white/[0.08] space-y-2.5">
+                            <p class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                                <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                                طلبات انضمام بانتظار موافقتك (${group.pendingRequests.length})
+                            </p>
+                            ${group.pendingRequests.map(reqId => {
+                                const reqSt = getStudentById(reqId);
+                                return `
+                                    <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/30 flex items-center justify-between gap-2.5">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <div class="w-8 h-8 rounded-full bg-amber-500/20 text-amber-200 font-bold text-xs flex items-center justify-center shrink-0">
+                                                ${getStudentInitial(reqSt ? reqSt.name : 'ط')}
+                                            </div>
+                                            <span class="text-xs font-extrabold text-white truncate">${reqSt ? reqSt.name : reqId}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button onclick="handleMemberRequest('${group.id}', '${reqId}', true)" title="قبول"
+                                                class="w-9 h-9 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md transition active:scale-90">
+                                                <i data-lucide="check" class="w-4 h-4"></i>
+                                            </button>
+                                            <button onclick="handleMemberRequest('${group.id}', '${reqId}', false)" title="رفض"
+                                                class="w-9 h-9 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-300 flex items-center justify-center transition active:scale-90">
+                                                <i data-lucide="x" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : ''}
+
+                    <!-- زر مغادرة المجموعة -->
+                    ${state.activeTask.isOpen ? `
+                        <div class="pt-1 flex justify-end">
+                            <button onclick="leaveOrDisbandGroup('${group.id}')" class="text-xs font-bold text-rose-400/80 hover:text-rose-400 flex items-center gap-1 transition">
+                                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                <span>مغادرة المجموعة</span>
+                            </button>
+                        </div>
+                    ` : ''}
+                </section>
+            `;
+        }
+
+        // د) لوحة تحكم ممثل الشعبة (Admin)
+        function renderAdminDashboard() {
+            const unassigned = getUnassignedStudents();
+
+            return `
+                <div class="space-y-4 animate-fade-in">
+                    <!-- 1. إعدادات المادة الواحدة لليوم -->
+                    <div class="glass-card rounded-[28px] p-5 space-y-4 border-indigo-400/25">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+                                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-400"></i>
+                                إعدادات مادة اليوم الواحد
+                            </h2>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${state.activeTask.isOpen ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25' : 'bg-rose-500/15 text-rose-300 border border-rose-400/25'}">
+                                ${state.activeTask.isOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق'}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">اسم المادة المطلوبة</label>
+                                <input type="text" id="adminSubjectInput" value="${state.activeTask.subject}"
+                                    class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3.5 text-xs font-bold text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">نوع العمل المطلوب</label>
+                                <select id="adminTypeSelect" class="w-full touch-target bg-obsidian-900/90 border border-white/10 rounded-xl px-3.5 text-xs font-bold text-white focus:outline-none focus:border-indigo-500">
+                                    <option value="مشروع بروجكت" ${state.activeTask.type === 'مشروع بروجكت' ? 'selected' : ''}>مشروع بروجكت</option>
+                                    <option value="تقرير" ${state.activeTask.type === 'تقرير' ? 'selected' : ''}>تقرير</option>
+                                    <option value="سمنار" ${state.activeTask.type === 'سمنار' ? 'selected' : ''}>سمنار</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="adminIsOpenCheck" ${state.activeTask.isOpen ? 'checked' : ''} class="w-4 h-4 rounded accent-indigo-500">
+                                <span>السماح بالتسجيل حالياً</span>
+                            </label>
+                            <button onclick="updateActiveTaskByAdmin()" class="px-4 py-2.5 rounded-xl bg-gradient-to-l from-indigo-600 to-violet-600 text-white text-xs font-extrabold shadow-md transition active:scale-95">
+                                حفظ ونشر للطلاب
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. التوزيع العشوائي للطلاب المتبقين -->
+                    <div class="glass-card rounded-[28px] p-5 border-amber-400/25">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-white">المتبقون بدون مجموعة (${unassigned.length})</h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">دمج المتبقين تلقائياً وتعيين قادة لهم</p>
+                            </div>
+                            <button onclick="autoDistributeRemaining()" ${unassigned.length === 0 ? 'disabled' : ''}
+                                class="touch-target px-4 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 shrink-0 transition active:scale-95 ${unassigned.length === 0 ? 'bg-white/5 text-slate-500' : 'bg-gradient-to-l from-amber-500 to-orange-500 text-obsidian-950 shadow-lg shadow-amber-950/50'}">
+                                <i data-lucide="shuffle" class="w-4 h-4"></i>
+                                <span>توزيع المتبقين عشوائياً</span>
+                            </button>
+                        </div>
+
+                        ${unassigned.length > 0 ? `
+                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                ${unassigned.map(s => `<span class="px-2.5 py-1 rounded-xl glass-subcard text-[11px] font-semibold text-amber-200">${s.name}</span>`).join('')}
+                            </div>
+                        ` : `<p class="text-xs text-emerald-400 font-bold flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4"></i> جميع الطلاب منضمون لمجموعات!</p>`}
+                    </div>
+
+                    <!-- 3. المجموعات الحالية -->
+                    <div class="glass-card rounded-[28px] p-5 space-y-3">
+                        <h3 class="text-sm font-extrabold text-white">المجموعات المسجلة (${state.groups.length}/${MAX_GROUPS})</h3>
+                        <div class="space-y-2.5">
+                            ${[...state.groups].sort((a, b) => a.name.localeCompare(b.name)).map(grp => `
+                                <div class="p-3.5 rounded-2xl glass-subcard">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <span class="font-extrabold text-indigo-400 text-xs">${grp.name}</span>
+                                        <span class="text-[11px] font-bold text-slate-400">${grp.memberIds.length}/${MAX_MEMBERS_PER_GROUP}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-200 leading-relaxed">
+                                        ${grp.memberIds.map(id => {
+                                            const m = getStudentById(id);
+                                            return m ? (id === grp.leaderId ? `👑 ${m.name}` : m.name) : id;
+                                        }).join(' • ')}
+                                    </p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 4. سجل طلاب الشعبة -->
+                    <div class="glass-card rounded-[28px] p-5 space-y-2.5">
+                        <h3 class="text-sm font-extrabold text-white">إدارة حسابات ${state.activeTask.section}</h3>
+                        ${state.students.map(st => {
+                            const stGroup = getStudentGroup(st.id);
+                            return `
+                                <div class="p-3 rounded-2xl glass-subcard flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-bold text-white truncate">${st.name}</p>
+                                        <p class="text-[10px] text-slate-400 truncate mt-0.5" dir="ltr">${st.email || 'غير مرتبط'}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <select onchange="adminMoveStudent('${st.id}', this.value)" class="bg-obsidian-900 border border-white/10 rounded-xl px-2 py-1.5 text-[11px] text-white">
+                                            <option value="none" ${!stGroup ? 'selected' : ''}>بدون</option>
+                                            ${state.groups.map(g => `<option value="${g.id}" ${stGroup && stGroup.id === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+                                        </select>
+                                        ${st.verified && st.email ? `
+                                            <button onclick="unlinkStudentAccount('${st.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/25 text-rose-300 text-[10px] font-bold">
+                                                فك الربط
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 8. النوافذ المنبثقة والإشعارات
+        // ==========================================
+        function openModal(html) {
+            const overlay = document.getElementById('modalOverlay');
+            const content = document.getElementById('modalContent');
+            content.innerHTML = html;
+            overlay.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(event) {
+            if (event && event.target !== document.getElementById('modalOverlay')) return;
+            document.getElementById('modalOverlay').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200',
+                error: 'bg-rose-950/90 border-rose-400/40 text-rose-200',
+                warning: 'bg-amber-950/90 border-amber-400/40 text-amber-200',
+                info: 'bg-obsidian-800/95 border-indigo-400/40 text-indigo-200'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto p-3.5 rounded-2xl border shadow-2xl backdrop-blur-xl flex items-center gap-2.5 text-xs font-bold animate-fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span class="leading-relaxed">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3500);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderApp();
+        });
+    </script>
+</body>
+</html>

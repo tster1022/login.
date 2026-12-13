@@ -1,0 +1,487 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedSignedIn() && request.auth.token.email.lower() == 'amer1022585@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isRep() {
+      return isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'rep';
+    }
+
+    function repSection() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.section;
+    }
+
+    function isAdminOrRep() {
+      return isAdmin() || isRep();
+    }
+
+    function isWhitelistedParticipant() {
+      return isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/participants/$(request.auth.uid));
+    }
+
+    function participantSection() {
+      return get(/databases/$(database)/documents/participants/$(request.auth.uid)).data.section;
+    }
+
+    function isValidSection(sec) {
+      return sec is string && sec in ['A', 'B', 'C', 'D', 'M'];
+    }
+
+    function isSectionRegistrationOpen(sec) {
+      return (sec == 'A' && exists(/databases/$(database)/documents/settings/activeTask_A) && get(/databases/$(database)/documents/settings/activeTask_A).data.isOpen == true) ||
+        (sec == 'B' && exists(/databases/$(database)/documents/settings/activeTask_B) && get(/databases/$(database)/documents/settings/activeTask_B).data.isOpen == true) ||
+        (sec == 'C' && exists(/databases/$(database)/documents/settings/activeTask_C) && get(/databases/$(database)/documents/settings/activeTask_C).data.isOpen == true) ||
+        (sec == 'M' && exists(/databases/$(database)/documents/settings/activeTask_M) && get(/databases/$(database)/documents/settings/activeTask_M).data.isOpen == true) ||
+        (sec == 'D' && (
+          (exists(/databases/$(database)/documents/settings/activeTask_D) && get(/databases/$(database)/documents/settings/activeTask_D).data.isOpen == true) ||
+          (!exists(/databases/$(database)/documents/settings/activeTask_D) && exists(/databases/$(database)/documents/settings/activeTask) && get(/databases/$(database)/documents/settings/activeTask).data.isOpen == true)
+        ));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidActiveTask(data) {
+      return data.keys().hasAll(['stage', 'section', 'sectionCode', 'subject', 'type', 'isOpen', 'updatedAt']) &&
+        data.keys().hasOnly(['stage', 'section', 'sectionCode', 'subject', 'type', 'isOpen', 'updatedAt']) &&
+        data.stage is string && data.stage.size() >= 1 && data.stage.size() <= 60 &&
+        data.section is string && data.section.size() >= 1 && data.section.size() <= 40 &&
+        isValidSection(data.sectionCode) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.type is string && data.type in ['مشروع بروجكت', 'تقرير', 'سمنار'] &&
+        data.isOpen is bool &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll([
+          'name', 'section', 'authType', 'verified', 'claimedByUid',
+          'canParticipate', 'whitelistKey', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'section', 'authType', 'verified', 'claimedByUid',
+          'canParticipate', 'whitelistKey', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        isValidSection(data.section) &&
+        data.authType is string && data.authType in ['university', 'gmail', 'none'] &&
+        data.verified is bool &&
+        data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+        data.canParticipate is bool &&
+        data.whitelistKey is string && data.whitelistKey.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStudentPrivate(data) {
+      return data.keys().hasAll(['ownerUid', 'email', 'phone', 'uniId', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'email', 'phone', 'uniId', 'updatedAt']) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        data.uniId is string && data.uniId.size() <= 40 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidRosterAccess(data) {
+      return data.keys().hasAll([
+          'studentId', 'section', 'name', 'uniId', 'emailLower', 'allowed', 'claimedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentId', 'section', 'name', 'uniId', 'emailLower', 'allowed', 'claimedByUid', 'updatedAt'
+        ]) &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        isValidSection(data.section) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.uniId is string && data.uniId.size() <= 40 &&
+        data.emailLower is string && data.emailLower.size() >= 3 && data.emailLower.size() <= 160 &&
+        data.allowed is bool &&
+        data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStaffAccess(data) {
+      return data.keys().hasAll(['emailLower', 'role', 'section', 'updatedAt']) &&
+        data.keys().hasOnly(['emailLower', 'role', 'section', 'updatedAt']) &&
+        data.emailLower is string && data.emailLower.size() >= 3 && data.emailLower.size() <= 160 &&
+        data.role is string && data.role in ['admin', 'rep'] &&
+        data.section is string && data.section in ['A', 'B', 'C', 'D', 'M', 'ALL'] &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidParticipantMarker(data) {
+      return data.keys().hasAll(['studentId', 'section', 'updatedAt']) &&
+        data.keys().hasOnly(['studentId', 'section', 'updatedAt']) &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        isValidSection(data.section) &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll([
+          'name', 'section', 'leaderId', 'leaderUid', 'memberIds', 'memberUids',
+          'pendingRequests', 'sentInvites', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'section', 'leaderId', 'leaderUid', 'memberIds', 'memberUids',
+          'pendingRequests', 'sentInvites', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 10 &&
+        data.name.matches('^[ABCDM]-([1-9]|[1-2][0-9]|30)$') &&
+        isValidSection(data.section) &&
+        data.leaderId is string && data.leaderId.size() >= 1 && data.leaderId.size() <= 128 &&
+        data.leaderUid is string && data.leaderUid.size() <= 128 &&
+        data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 4 &&
+        data.memberIds[0] is string &&
+        data.memberUids is list && data.memberUids.size() <= 4 &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        data.pendingRequests is list && data.pendingRequests.size() <= 30 &&
+        (data.pendingRequests.size() == 0 || data.pendingRequests[0] is string) &&
+        data.sentInvites is list && data.sentInvites.size() <= 30 &&
+        (data.sentInvites.size() == 0 || data.sentInvites[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['email', 'role', 'section', 'staffKey', 'addedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'section', 'staffKey', 'addedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role is string && data.role in ['admin', 'rep'] &&
+        data.section is string && data.section in ['A', 'B', 'C', 'D', 'M', 'ALL'] &&
+        data.staffKey is string && data.staffKey.size() <= 128 &&
+        data.addedAt is timestamp && data.addedAt == request.time;
+    }
+
+    // 4. Collection Rules
+    match /staffAccess/{emailHash} {
+      allow get: if isVerifiedSignedIn() && isValidId(emailHash) && (
+        isAdmin() ||
+        resource == null ||
+        existing().emailLower == request.auth.token.email.lower()
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(emailHash) && (
+        request.resource == null || isValidStaffAccess(incoming())
+      );
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerifiedSignedIn() && isValidId(uid) && (
+        request.auth.uid == uid || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedSignedIn() && isValidId(uid) && isValidAdminRole(incoming()) && (
+        isAdmin() ||
+        (
+          uid == request.auth.uid &&
+          incoming().staffKey != '' &&
+          exists(/databases/$(database)/documents/staffAccess/$(incoming().staffKey)) &&
+          get(/databases/$(database)/documents/staffAccess/$(incoming().staffKey)).data.emailLower == request.auth.token.email.lower() &&
+          get(/databases/$(database)/documents/staffAccess/$(incoming().staffKey)).data.role == incoming().role &&
+          get(/databases/$(database)/documents/staffAccess/$(incoming().staffKey)).data.section == incoming().section
+        )
+      );
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isVerifiedSignedIn() &&
+        settingId in ['activeTask', 'activeTask_A', 'activeTask_B', 'activeTask_C', 'activeTask_D', 'activeTask_M'];
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        settingId in ['activeTask', 'activeTask_A', 'activeTask_B', 'activeTask_C', 'activeTask_D', 'activeTask_M'] &&
+        isValidActiveTask(incoming());
+      allow delete: if false;
+    }
+
+    match /rosterAccess/{emailHash} {
+      allow get: if isVerifiedSignedIn() && isValidId(emailHash) && (
+        isAdmin() ||
+        resource == null ||
+        existing().emailLower == request.auth.token.email.lower()
+      );
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedSignedIn() && isValidId(emailHash) && isValidRosterAccess(incoming()) && (
+        isAdmin() ||
+        (
+          isRep() &&
+          isValidSection(repSection()) &&
+          incoming().section == repSection() &&
+          incoming().claimedByUid == '' &&
+          incoming().allowed == true
+        )
+      );
+
+      allow update: if isVerifiedSignedIn() && isValidId(emailHash) && isValidRosterAccess(incoming()) && (
+        isAdmin() ||
+        (
+          existing().allowed == true &&
+          existing().emailLower == request.auth.token.email.lower() &&
+          existing().claimedByUid == '' &&
+          incoming().claimedByUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt']) &&
+          existsAfter(/databases/$(database)/documents/students/$(existing().studentId)) &&
+          getAfter(/databases/$(database)/documents/students/$(existing().studentId)).data.claimedByUid == request.auth.uid
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(emailHash);
+    }
+
+    match /participants/{uid} {
+      allow get: if isVerifiedSignedIn() && isValidId(uid) && (isAdmin() || request.auth.uid == uid);
+      allow list: if isAdmin();
+
+      allow create, update: if isVerifiedSignedIn() && isValidId(uid) && isValidParticipantMarker(incoming()) && (
+        isAdmin() ||
+        (
+          uid == request.auth.uid &&
+          existsAfter(/databases/$(database)/documents/students/$(incoming().studentId)) &&
+          getAfter(/databases/$(database)/documents/students/$(incoming().studentId)).data.claimedByUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/students/$(incoming().studentId)).data.canParticipate == true &&
+          getAfter(/databases/$(database)/documents/students/$(incoming().studentId)).data.section == incoming().section
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /students/{studentId} {
+      allow get: if isVerifiedSignedIn() && isValidId(studentId);
+      allow list: if isVerifiedSignedIn();
+
+      allow create: if isVerifiedSignedIn() && isValidId(studentId) && isValidStudentProfile(incoming()) && (
+        isAdmin() ||
+        (
+          isRep() &&
+          isValidSection(repSection()) &&
+          incoming().section == repSection() &&
+          incoming().claimedByUid == '' &&
+          incoming().verified == false &&
+          incoming().authType == 'none' &&
+          incoming().canParticipate == true &&
+          incoming().whitelistKey != ''
+        )
+      );
+
+      allow update: if isVerifiedSignedIn() && isValidId(studentId) && isValidStudentProfile(incoming()) && (
+        isAdmin() ||
+        (
+          existing().claimedByUid == '' &&
+          existing().verified == false &&
+          existing().canParticipate == true &&
+          existing().whitelistKey != '' &&
+          incoming().claimedByUid == request.auth.uid &&
+          incoming().verified == true &&
+          incoming().authType in ['university', 'gmail'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'authType', 'verified', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/rosterAccess/$(existing().whitelistKey)) &&
+          get(/databases/$(database)/documents/rosterAccess/$(existing().whitelistKey)).data.allowed == true &&
+          get(/databases/$(database)/documents/rosterAccess/$(existing().whitelistKey)).data.studentId == studentId &&
+          get(/databases/$(database)/documents/rosterAccess/$(existing().whitelistKey)).data.emailLower == request.auth.token.email.lower()
+        ) ||
+        (
+          existing().claimedByUid == request.auth.uid &&
+          existing().canParticipate == true &&
+          incoming().claimedByUid == existing().claimedByUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    match /studentPrivate/{studentId} {
+      allow get: if isVerifiedSignedIn() && isValidId(studentId) && (
+        isAdminOrRep() || existing().ownerUid == request.auth.uid
+      );
+      allow list: if isAdminOrRep();
+
+      allow create: if isVerifiedSignedIn() && isValidId(studentId) && isValidStudentPrivate(incoming()) && (
+        isAdmin() ||
+        (
+          isRep() &&
+          isValidSection(repSection()) &&
+          incoming().ownerUid == '' &&
+          incoming().email != '' &&
+          existsAfter(/databases/$(database)/documents/students/$(studentId)) &&
+          getAfter(/databases/$(database)/documents/students/$(studentId)).data.section == repSection()
+        ) ||
+        (
+          incoming().ownerUid == request.auth.uid &&
+          existsAfter(/databases/$(database)/documents/students/$(studentId)) &&
+          getAfter(/databases/$(database)/documents/students/$(studentId)).data.claimedByUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/students/$(studentId)).data.canParticipate == true
+        )
+      );
+
+      allow update: if isVerifiedSignedIn() && isValidId(studentId) && isValidStudentPrivate(incoming()) && (
+        isAdmin() ||
+        (
+          existing().ownerUid == '' &&
+          incoming().ownerUid == request.auth.uid &&
+          existsAfter(/databases/$(database)/documents/students/$(studentId)) &&
+          getAfter(/databases/$(database)/documents/students/$(studentId)).data.claimedByUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/students/$(studentId)).data.canParticipate == true
+        ) ||
+        (
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    match /groups/{groupId} {
+      allow get: if isVerifiedSignedIn() && isValidId(groupId);
+      allow list: if isVerifiedSignedIn();
+
+      allow create: if isVerifiedSignedIn() && isValidId(groupId) && isValidGroup(incoming()) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (
+            isWhitelistedParticipant() &&
+            participantSection() == incoming().section &&
+            isSectionRegistrationOpen(incoming().section) &&
+            incoming().leaderUid == request.auth.uid &&
+            incoming().memberIds.size() == 1 &&
+            incoming().memberIds[0] == incoming().leaderId &&
+            incoming().memberUids.size() == 1 &&
+            incoming().memberUids[0] == request.auth.uid &&
+            incoming().pendingRequests.size() == 0 &&
+            incoming().sentInvites.size() == 0 &&
+            exists(/databases/$(database)/documents/students/$(incoming().leaderId)) &&
+            get(/databases/$(database)/documents/students/$(incoming().leaderId)).data.claimedByUid == request.auth.uid &&
+            get(/databases/$(database)/documents/students/$(incoming().leaderId)).data.canParticipate == true
+          )
+        );
+
+      allow update: if isVerifiedSignedIn() && isValidId(groupId) && isValidGroup(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().section == existing().section && (
+          isAdmin() ||
+          (
+            isWhitelistedParticipant() &&
+            participantSection() == existing().section &&
+            isSectionRegistrationOpen(existing().section) && (
+              // Action 1: Leader manages requests, invites, or leaves/transfers leadership
+              (
+                existing().leaderUid == request.auth.uid &&
+                incoming().name == existing().name &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'leaderId', 'leaderUid', 'memberIds', 'memberUids',
+                  'pendingRequests', 'sentInvites', 'updatedAt'
+                ])
+              ) ||
+              // Action 2: Whitelisted student sends or cancels join request
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['pendingRequests', 'updatedAt']) &&
+                incoming().pendingRequests.size() <= existing().pendingRequests.size() + 1
+              ) ||
+              // Action 3: Whitelisted student accepts or declines an invite
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'memberIds', 'memberUids', 'pendingRequests', 'sentInvites', 'updatedAt'
+                ]) &&
+                incoming().sentInvites.size() == existing().sentInvites.size() - 1 &&
+                (
+                  (
+                    incoming().memberIds == existing().memberIds &&
+                    incoming().memberUids == existing().memberUids
+                  ) ||
+                  (
+                    incoming().memberIds.size() == existing().memberIds.size() + 1 &&
+                    incoming().memberIds[incoming().memberIds.size() - 1] in existing().sentInvites &&
+                    get(/databases/$(database)/documents/students/$(incoming().memberIds[incoming().memberIds.size() - 1])).data.claimedByUid == request.auth.uid &&
+                    get(/databases/$(database)/documents/students/$(incoming().memberIds[incoming().memberIds.size() - 1])).data.canParticipate == true &&
+                    incoming().memberUids.hasAll(existing().memberUids) &&
+                    incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                    request.auth.uid in incoming().memberUids
+                  )
+                )
+              ) ||
+              // Action 4: Non-leader member leaves the group
+              (
+                request.auth.uid in existing().memberUids &&
+                existing().leaderUid != request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'memberUids', 'updatedAt']) &&
+                incoming().memberIds.size() == existing().memberIds.size() - 1 &&
+                !(request.auth.uid in incoming().memberUids)
+              )
+            )
+          ) ||
+          // Action 5: Pre-assigned whitelisted student syncing their UID into memberUids upon claiming profile
+          (
+            existsAfter(/databases/$(database)/documents/participants/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/participants/$(request.auth.uid)).data.section == existing().section &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'leaderUid', 'updatedAt']) &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            (
+              incoming().leaderUid == existing().leaderUid ||
+              (
+                existing().leaderUid == '' &&
+                get(/databases/$(database)/documents/students/$(existing().leaderId)).data.claimedByUid == request.auth.uid &&
+                incoming().leaderUid == request.auth.uid
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedSignedIn() && isValidId(groupId) && (
+        isAdmin() ||
+        (
+          isWhitelistedParticipant() &&
+          participantSection() == existing().section &&
+          isSectionRegistrationOpen(existing().section) &&
+          existing().leaderUid == request.auth.uid &&
+          existing().memberIds.size() == 1
+        )
+      );
+    }
+  }
+}

@@ -1,0 +1,346 @@
+{
+  "entities": {
+    "ActiveTask": {
+      "title": "ActiveTask",
+      "description": "Active course assignment configuration per section (A, B, C, D, M/Evening).",
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "sectionCode": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M"],
+          "maxLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["مشروع بروجكت", "تقرير", "سمنار"],
+          "maxLength": 30
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["stage", "section", "sectionCode", "subject", "type", "isOpen", "updatedAt"]
+    },
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Public roster identity for a section student without plaintext PII.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M"],
+          "maxLength": 1
+        },
+        "authType": {
+          "type": "string",
+          "enum": ["university", "gmail", "none"],
+          "maxLength": 20
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "canParticipate": {
+          "type": "boolean"
+        },
+        "whitelistKey": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "section",
+        "authType",
+        "verified",
+        "claimedByUid",
+        "canParticipate",
+        "whitelistKey",
+        "updatedAt"
+      ]
+    },
+    "StudentPrivate": {
+      "title": "StudentPrivate",
+      "description": "Isolated PII record (email, phone, university ID) restricted to record owner, representative, and admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "uniId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "email", "phone", "uniId", "updatedAt"]
+    },
+    "RosterAccess": {
+      "title": "RosterAccess",
+      "description": "CSV-imported email whitelist record keyed by SHA-256 hash of lowercased email; readable only by matching verified owner or admin.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M"],
+          "maxLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "uniId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "emailLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentId",
+        "section",
+        "name",
+        "uniId",
+        "emailLower",
+        "allowed",
+        "claimedByUid",
+        "updatedAt"
+      ]
+    },
+    "StaffAccess": {
+      "title": "StaffAccess",
+      "description": "Admin-assigned role grant (admin or rep) keyed by SHA-256 hash of lowercased email.",
+      "type": "object",
+      "properties": {
+        "emailLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "rep"],
+          "maxLength": 10
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M", "ALL"],
+          "maxLength": 3
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["emailLower", "role", "section", "updatedAt"]
+    },
+    "ParticipantMarker": {
+      "title": "ParticipantMarker",
+      "description": "RBAC marker keyed by Auth UID confirming the user is whitelisted and allowed to participate in group actions for their section.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M"],
+          "maxLength": 1
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentId", "section", "updatedAt"]
+    },
+    "Group": {
+      "title": "Group",
+      "description": "Student project group per section (A/B/C/D/M-1..30, max 4 members).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[ABCDM]-([1-9]|[1-2][0-9]|30)$",
+          "minLength": 3,
+          "maxLength": 10
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M"],
+          "maxLength": 1
+        },
+        "leaderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "leaderUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "memberIds": {
+          "type": "array"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "pendingRequests": {
+          "type": "array"
+        },
+        "sentInvites": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "section",
+        "leaderId",
+        "leaderUid",
+        "memberIds",
+        "memberUids",
+        "pendingRequests",
+        "sentInvites",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicit role marker (admin or rep) keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "rep"],
+          "maxLength": 10
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "M", "ALL"],
+          "maxLength": 3
+        },
+        "staffKey": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "section", "staffKey", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ActiveTask" },
+      "description": "Active assignment settings per section (activeTask_A..D, activeTask_M, and legacy activeTask)."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Public roster identity for section students."
+    },
+    "/studentPrivate/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentPrivate" },
+      "description": "Private PII (email, phone, uniId) strictly isolated to owner, rep (read), and admin."
+    },
+    "/rosterAccess/{emailHash}": {
+      "schema": { "$ref": "#/entities/RosterAccess" },
+      "description": "CSV whitelist entries keyed by lowercased email SHA-256 hash."
+    },
+    "/staffAccess/{emailHash}": {
+      "schema": { "$ref": "#/entities/StaffAccess" },
+      "description": "Admin-assigned role grants (admin or rep) keyed by lowercased email SHA-256 hash."
+    },
+    "/participants/{uid}": {
+      "schema": { "$ref": "#/entities/ParticipantMarker" },
+      "description": "Verified participant capability markers for whitelisted students."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/Group" },
+      "description": "Formed student groups across sections A, B, C, D, and M (Evening)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Administrator and representative role documents."
+    }
+  }
+}

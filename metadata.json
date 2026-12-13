@@ -1,0 +1,6 @@
+{
+  "name": "بوابة تشكيل المجموعات الطلابية - شعبة D",
+  "description": "بوابة تفاعلية لتشكيل وإدارة مجموعات الطلاب والمشاريع الأكاديمية لقسم الهندسة المدنية - شعبة D.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
