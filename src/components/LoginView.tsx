@@ -1,5 +1,6 @@
 import { GraduationCap, Loader2, ShieldCheck } from 'lucide-react';
 import { DEFAULT_ACTIVE_TASK } from '../data/seed';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginViewProps {
   isSigningIn: boolean;
@@ -46,6 +47,10 @@ export function LoginView({ isSigningIn, onGoogleSignIn }: LoginViewProps) {
         <p className="mt-4 text-xs text-slate-400 leading-relaxed">
           يدعم الإيميل الجامعي الرسمي وحسابات Gmail الشخصية الموثقة.
         </p>
+
+        <div className="mt-4 flex justify-center empty:hidden">
+          <PWAInstallButton />
+        </div>
       </section>
     </div>
   );

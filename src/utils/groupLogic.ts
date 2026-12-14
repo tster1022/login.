@@ -1,5 +1,5 @@
 import { MAX_GROUPS, MAX_MEMBERS_PER_GROUP } from '../data/seed';
-import type { AuthType, Group, SectionCode, Student } from '../types';
+import type { ActiveTask, AuthType, Group, SectionCode, Student } from '../types';
 
 export function normalizeSectionCode(
   raw?: string | null,
@@ -341,4 +341,125 @@ export function planPinGroup(
     deletedGroupIds,
   };
 }
+
+export type DeadlinePresetKey =
+  | 'none'
+  | '1h'
+  | '3h'
+  | '6h'
+  | '12h'
+  | '24h'
+  | '48h'
+  | '72h'
+  | '7d'
+  | 'custom';
+
+export const DEADLINE_PRESET_OPTIONS: ReadonlyArray<{
+  key: DeadlinePresetKey;
+  label: string;
+  durationMs: number | null;
+}> = [
+  { key: 'none', label: 'بدون موعد انتهاء (مفتوح حتى الإغلاق يدوياً)', durationMs: null },
+  { key: '1h', label: 'ينتهي بعد ساعة واحدة', durationMs: 60 * 60 * 1000 },
+  { key: '3h', label: 'ينتهي بعد 3 ساعات', durationMs: 3 * 60 * 60 * 1000 },
+  { key: '6h', label: 'ينتهي بعد 6 ساعات', durationMs: 6 * 60 * 60 * 1000 },
+  { key: '12h', label: 'ينتهي بعد 12 ساعة', durationMs: 12 * 60 * 60 * 1000 },
+  { key: '24h', label: 'ينتهي بعد 24 ساعة (يوم واحد)', durationMs: 24 * 60 * 60 * 1000 },
+  { key: '48h', label: 'ينتهي بعد 48 ساعة (يومان)', durationMs: 48 * 60 * 60 * 1000 },
+  { key: '72h', label: 'ينتهي بعد 3 أيام', durationMs: 72 * 60 * 60 * 1000 },
+  { key: '7d', label: 'ينتهي بعد أسبوع (7 أيام)', durationMs: 7 * 24 * 60 * 60 * 1000 },
+  { key: 'custom', label: 'تحديد تاريخ ووقت محدد...', durationMs: null },
+];
+
+export function isTaskExpired(
+  task: Pick<ActiveTask, 'deadlineAt'> | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!task || typeof task.deadlineAt !== 'number' || !Number.isFinite(task.deadlineAt) || task.deadlineAt <= 0) {
+    return false;
+  }
+  return nowMs >= task.deadlineAt;
+}
+
+export function isTaskEffectivelyOpen(
+  task: Pick<ActiveTask, 'isOpen' | 'deadlineAt'> | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!task || !task.isOpen) return false;
+  return !isTaskExpired(task, nowMs);
+}
+
+export interface RemainingTimeParts {
+  expired: boolean;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+export function getRemainingTimeParts(
+  deadlineAt: number | null | undefined,
+  nowMs: number = Date.now()
+): RemainingTimeParts | null {
+  if (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) || deadlineAt <= 0) {
+    return null;
+  }
+  const diff = deadlineAt - nowMs;
+  if (diff <= 0) {
+    return { expired: true, days: 0, hours: 0, minutes: 0, seconds: 0 };
+  }
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return { expired: false, days, hours, minutes, seconds };
+}
+
+export function formatRemainingCountdown(
+  deadlineAt: number | null | undefined,
+  nowMs: number = Date.now()
+): string {
+  const parts = getRemainingTimeParts(deadlineAt, nowMs);
+  if (!parts) return '';
+  if (parts.expired) return 'انتهى الموعد نهائياً';
+  const hh = String(parts.hours).padStart(2, '0');
+  const mm = String(parts.minutes).padStart(2, '0');
+  const ss = String(parts.seconds).padStart(2, '0');
+  if (parts.days > 0) {
+    return `${parts.days} يوم و ${hh}:${mm}:${ss}`;
+  }
+  return `${hh}:${mm}:${ss}`;
+}
+
+export function formatDeadlineDateTime(deadlineAt: number | null | undefined): string {
+  if (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) || deadlineAt <= 0) {
+    return '';
+  }
+  try {
+    return new Intl.DateTimeFormat('ar-IQ', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(deadlineAt));
+  } catch {
+    return new Date(deadlineAt).toLocaleString();
+  }
+}
+
+export function toDateTimeLocalInputValue(ms: number | null | undefined): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '';
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
+export function fromDateTimeLocalInputValue(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed).getTime();
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 

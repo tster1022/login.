@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
+  Clock,
   Crown,
   Eye,
   FolderKanban,
@@ -15,10 +16,14 @@ import { BUNDLED_PUBLIC_ROSTER } from '../data/bundledPublicRoster';
 import { createDefaultTaskForSection, MAX_MEMBERS_PER_GROUP } from '../data/seed';
 import { SECTION_CODES, type ActiveTask, type Group, type SectionCode, type Student } from '../types';
 import {
+  formatDeadlineDateTime,
+  formatRemainingCountdown,
   getSectionLabel,
   getStudentById,
   getStudentGroup,
   getUnassignedStudents,
+  isTaskEffectivelyOpen,
+  isTaskExpired,
   normalizeArabicText,
   sortGroupsByNumber,
 } from '../utils/groupLogic';
@@ -32,6 +37,7 @@ interface ViewerDashboardProps {
   students: Student[];
   groups: Group[];
   isPausedAccount?: boolean;
+  nowMs?: number;
 }
 
 export function ViewerDashboard({
@@ -43,6 +49,7 @@ export function ViewerDashboard({
   students,
   groups,
   isPausedAccount = false,
+  nowMs = Date.now(),
 }: ViewerDashboardProps) {
   const [nameQuery, setNameQuery] = useState('');
 
@@ -85,6 +92,10 @@ export function ViewerDashboard({
 
   const activeTask =
     sectionTasks[selectedSection] ?? createDefaultTaskForSection(selectedSection);
+  const effectivelyOpen = isTaskEffectivelyOpen(activeTask, nowMs);
+  const expired = isTaskExpired(activeTask, nowMs);
+  const remainingLabel = formatRemainingCountdown(activeTask.deadlineAt, nowMs);
+  const deadlineFormatted = formatDeadlineDateTime(activeTask.deadlineAt);
 
   const sectionAllStudents = useMemo(
     () => displayRoster.filter((s) => s.section === selectedSection),
@@ -263,7 +274,7 @@ export function ViewerDashboard({
           </div>
 
           <div className="flex flex-col items-end gap-1.5">
-            {activeTask.isOpen ? (
+            {effectivelyOpen ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>التسجيل مفتوح</span>
@@ -271,7 +282,7 @@ export function ViewerDashboard({
             ) : (
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300">
                 <Lock className="w-3.5 h-3.5" />
-                <span>التسجيل مغلق</span>
+                <span>{expired ? 'انتهى موعد التقديم نهائياً' : 'التسجيل مغلق'}</span>
               </span>
             )}
             <span className="text-xs font-bold text-slate-300 tabular-nums">
@@ -279,6 +290,30 @@ export function ViewerDashboard({
             </span>
           </div>
         </div>
+
+        {activeTask.deadlineAt ? (
+          <div
+            className={`rounded-xl px-3.5 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+              expired
+                ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                : effectivelyOpen
+                  ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                  : 'bg-white/5 border-white/10 text-slate-300'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 font-bold">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {expired
+                  ? 'انتهى موعد التقديم بشكل نهائي'
+                  : `ينتهي التقديم: ${deadlineFormatted}`}
+              </span>
+            </span>
+            <span className="font-extrabold tabular-nums">
+              {expired ? deadlineFormatted : `متبقي: ${remainingLabel}`}
+            </span>
+          </div>
+        ) : null}
 
         {sectionGroups.length === 0 ? (
           <div className="text-center py-6 px-4 glass-subcard rounded-2xl">

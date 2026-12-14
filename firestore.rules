@@ -70,27 +70,36 @@ service cloud.firestore {
       return sec is string && sec in ['A', 'B', 'C', 'D', 'M'];
     }
 
+    function isTaskDocOpen(taskData) {
+      return taskData.isOpen == true && (
+        !('deadlineAt' in taskData) ||
+        taskData.deadlineAt == null ||
+        request.time.toMillis() < taskData.deadlineAt
+      );
+    }
+
     function isSectionRegistrationOpen(sec) {
-      return (sec == 'A' && exists(/databases/$(database)/documents/settings/activeTask_A) && get(/databases/$(database)/documents/settings/activeTask_A).data.isOpen == true) ||
-        (sec == 'B' && exists(/databases/$(database)/documents/settings/activeTask_B) && get(/databases/$(database)/documents/settings/activeTask_B).data.isOpen == true) ||
-        (sec == 'C' && exists(/databases/$(database)/documents/settings/activeTask_C) && get(/databases/$(database)/documents/settings/activeTask_C).data.isOpen == true) ||
-        (sec == 'M' && exists(/databases/$(database)/documents/settings/activeTask_M) && get(/databases/$(database)/documents/settings/activeTask_M).data.isOpen == true) ||
+      return (sec == 'A' && exists(/databases/$(database)/documents/settings/activeTask_A) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask_A).data)) ||
+        (sec == 'B' && exists(/databases/$(database)/documents/settings/activeTask_B) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask_B).data)) ||
+        (sec == 'C' && exists(/databases/$(database)/documents/settings/activeTask_C) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask_C).data)) ||
+        (sec == 'M' && exists(/databases/$(database)/documents/settings/activeTask_M) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask_M).data)) ||
         (sec == 'D' && (
-          (exists(/databases/$(database)/documents/settings/activeTask_D) && get(/databases/$(database)/documents/settings/activeTask_D).data.isOpen == true) ||
-          (!exists(/databases/$(database)/documents/settings/activeTask_D) && exists(/databases/$(database)/documents/settings/activeTask) && get(/databases/$(database)/documents/settings/activeTask).data.isOpen == true)
+          (exists(/databases/$(database)/documents/settings/activeTask_D) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask_D).data)) ||
+          (!exists(/databases/$(database)/documents/settings/activeTask_D) && exists(/databases/$(database)/documents/settings/activeTask) && isTaskDocOpen(get(/databases/$(database)/documents/settings/activeTask).data))
         ));
     }
 
     // 3. Entity Validation Blueprints
     function isValidActiveTask(data) {
       return data.keys().hasAll(['stage', 'section', 'sectionCode', 'subject', 'type', 'isOpen', 'updatedAt']) &&
-        data.keys().hasOnly(['stage', 'section', 'sectionCode', 'subject', 'type', 'isOpen', 'updatedAt']) &&
+        data.keys().hasOnly(['stage', 'section', 'sectionCode', 'subject', 'type', 'isOpen', 'deadlineAt', 'updatedAt']) &&
         data.stage is string && data.stage.size() >= 1 && data.stage.size() <= 60 &&
         data.section is string && data.section.size() >= 1 && data.section.size() <= 40 &&
         isValidSection(data.sectionCode) &&
         data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
         data.type is string && data.type in ['مشروع بروجكت', 'تقرير', 'سمنار'] &&
         data.isOpen is bool &&
+        (!('deadlineAt' in data) || data.deadlineAt == null || (data.deadlineAt is int && data.deadlineAt > 0)) &&
         data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 

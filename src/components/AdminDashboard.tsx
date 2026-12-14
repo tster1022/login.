@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Crown,
   Download,
@@ -19,11 +20,13 @@ import {
   Plus,
   Printer,
   Rocket,
+  RotateCcw,
   Search,
   ShieldCheck,
   Shuffle,
   SlidersHorizontal,
   Trash2,
+  Unlock,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -55,13 +58,21 @@ import {
   type CsvStudentEntry,
 } from '../utils/csvRoster';
 import {
+  DEADLINE_PRESET_OPTIONS,
+  type DeadlinePresetKey,
+  formatDeadlineDateTime,
+  formatRemainingCountdown,
+  fromDateTimeLocalInputValue,
   getNextAvailableGroupName,
   getSectionLabel,
   getStudentById,
   getStudentGroup,
   getUnassignedStudents,
+  isTaskEffectivelyOpen,
+  isTaskExpired,
   normalizeArabicText,
   sortGroupsByNumber,
+  toDateTimeLocalInputValue,
 } from '../utils/groupLogic';
 
 type AccountFilter = 'all' | 'allowed' | 'viewer' | 'verified' | 'unassigned' | 'staff';
@@ -82,8 +93,15 @@ interface AdminDashboardProps {
   allGroups: Group[];
   staffAccessMap: Record<string, StaffAccess>;
   isBusy: boolean;
+  nowMs?: number;
   onInitializePortal: (section: SectionCode, includeRoster: boolean) => void;
   onSaveActiveTask: (task: ActiveTask, applyToAllSections: boolean) => void;
+  onToggleTaskOpen: (
+    section: SectionCode,
+    nextOpen: boolean,
+    applyToAllSections: boolean
+  ) => Promise<void>;
+  onResetGroups: (scope: SectionCode | 'ALL', reopenRegistration: boolean) => Promise<void>;
   onAddStudent: (name: string, section: SectionCode, email: string, uniId: string) => void;
   onImportCsvRoster: (entries: CsvStudentEntry[]) => Promise<void>;
   onSyncBundledRoster: () => Promise<void>;
@@ -121,8 +139,11 @@ export function AdminDashboard({
   allGroups,
   staffAccessMap,
   isBusy,
+  nowMs = Date.now(),
   onInitializePortal,
   onSaveActiveTask,
+  onToggleTaskOpen,
+  onResetGroups,
   onAddStudent,
   onImportCsvRoster,
   onSyncBundledRoster,
@@ -144,11 +165,19 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const activeTask = sectionTasks[selectedSection] ?? null;
   const effectiveTask = activeTask ?? createDefaultTaskForSection(selectedSection);
+  const effectivelyOpen = isTaskEffectivelyOpen(effectiveTask, nowMs);
+  const expired = isTaskExpired(effectiveTask, nowMs);
 
   const [subject, setSubject] = useState(effectiveTask.subject);
   const [workType, setWorkType] = useState<WorkType>(effectiveTask.type);
   const [isOpen, setIsOpen] = useState(effectiveTask.isOpen);
   const [applyToAll, setApplyToAll] = useState(false);
+  const [deadlinePreset, setDeadlinePreset] = useState<DeadlinePresetKey>(
+    effectiveTask.deadlineAt ? 'custom' : 'none'
+  );
+  const [customDeadlineInput, setCustomDeadlineInput] = useState<string>(
+    toDateTimeLocalInputValue(effectiveTask.deadlineAt)
+  );
 
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentEmail, setNewStudentEmail] = useState('');
@@ -161,6 +190,9 @@ export function AdminDashboard({
 
   const [showGroupsPanel, setShowGroupsPanel] = useState(false);
   const [showPinBuilder, setShowPinBuilder] = useState(false);
+  const [showResetGroupsConfirm, setShowResetGroupsConfirm] = useState(false);
+  const [resetScope, setResetScope] = useState<SectionCode | 'ALL'>(selectedSection);
+  const [reopenAfterReset, setReopenAfterReset] = useState(true);
   const [pinSearch, setPinSearch] = useState('');
   const [pinSelectedIds, setPinSelectedIds] = useState<string[]>([]);
   const [pinLeaderId, setPinLeaderId] = useState<string>('');
@@ -188,15 +220,25 @@ export function AdminDashboard({
     setSubject(effectiveTask.subject);
     setWorkType(effectiveTask.type);
     setIsOpen(effectiveTask.isOpen);
+    setDeadlinePreset(effectiveTask.deadlineAt ? 'custom' : 'none');
+    setCustomDeadlineInput(toDateTimeLocalInputValue(effectiveTask.deadlineAt));
     setStaffSectionInput(selectedSection);
     setBulkTargetSection(selectedSection);
+    setResetScope(selectedSection);
+    setShowResetGroupsConfirm(false);
     setSelectedStudentIds([]);
     setPinSelectedIds([]);
     setPinLeaderId('');
     setConfirmDeleteGroupId(null);
     setConfirmDeleteStudentId(null);
     setConfirmBulkDelete(false);
-  }, [effectiveTask.subject, effectiveTask.type, effectiveTask.isOpen, selectedSection]);
+  }, [
+    effectiveTask.subject,
+    effectiveTask.type,
+    effectiveTask.isOpen,
+    effectiveTask.deadlineAt,
+    selectedSection,
+  ]);
 
   const students = useMemo(
     () => allStudents.filter((s) => s.section === selectedSection),
@@ -291,6 +333,16 @@ export function AdminDashboard({
 
   const handleTaskSubmit = (e: FormEvent) => {
     e.preventDefault();
+    let nextDeadlineAt: number | null = null;
+    if (deadlinePreset === 'custom') {
+      nextDeadlineAt = fromDateTimeLocalInputValue(customDeadlineInput);
+    } else if (deadlinePreset !== 'none') {
+      const matchedPreset = DEADLINE_PRESET_OPTIONS.find((o) => o.key === deadlinePreset);
+      if (matchedPreset?.durationMs) {
+        nextDeadlineAt = Date.now() + matchedPreset.durationMs;
+      }
+    }
+
     onSaveActiveTask(
       {
         ...effectiveTask,
@@ -299,6 +351,7 @@ export function AdminDashboard({
         subject,
         type: workType,
         isOpen,
+        deadlineAt: nextDeadlineAt,
       },
       applyToAll
     );
@@ -674,20 +727,68 @@ export function AdminDashboard({
             )}
           </section>
 
-          {/* 2. إعدادات مادة اليوم */}
+          {/* 2. إعدادات مادة اليوم وموعد انتهاء التقديم */}
           <section className="glass-card rounded-[24px] p-5 space-y-3 border-indigo-400/25">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-indigo-400" />
                 <span>إعدادات مادة اليوم</span>
               </h2>
-              <span
-                className={`text-xs font-bold ${
-                  effectiveTask.isOpen ? 'text-emerald-300' : 'text-rose-300'
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() =>
+                  void onToggleTaskOpen(selectedSection, !effectivelyOpen, applyToAll)
+                }
+                title="اضغط للتبديل الفوري لحالة التسجيل دون انتظار"
+                className={`min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                  effectivelyOpen
+                    ? 'bg-emerald-500/20 hover:bg-rose-500/25 border border-emerald-400/35 text-emerald-200 hover:text-rose-200'
+                    : 'bg-rose-500/20 hover:bg-emerald-500/25 border border-rose-400/35 text-rose-200 hover:text-emerald-200'
                 }`}
               >
-                {effectiveTask.isOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق'}
-              </span>
+                {effectivelyOpen ? (
+                  <Unlock className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {effectivelyOpen
+                    ? 'مفتوح (اضغط للإغلاق)'
+                    : expired
+                      ? 'منتهي (اضغط للفتح)'
+                      : 'مغلق (اضغط للفتح)'}
+                </span>
+              </button>
+            </div>
+
+            {/* مؤشر حالة التسجيل لجميع الشعب الخمس */}
+            <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-obsidian-900/90 border border-white/[0.08]">
+              {SECTION_CODES.map((code) => {
+                const secTask = sectionTasks[code] ?? createDefaultTaskForSection(code);
+                const secOpen = isTaskEffectivelyOpen(secTask, nowMs);
+                const isSelected = code === selectedSection;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => onSelectSection(code)}
+                    title={`${getSectionLabel(code)}: ${secOpen ? 'مفتوح' : 'مغلق'}`}
+                    className={`min-h-[30px] px-1 py-1 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 transition-colors ${
+                      isSelected
+                        ? 'bg-white/10 text-white border border-white/20'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        secOpen ? 'bg-emerald-400' : 'bg-rose-400'
+                      }`}
+                    />
+                    <span>{code === 'M' ? 'مسائي' : code}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <form onSubmit={handleTaskSubmit} className="space-y-3">
@@ -767,6 +868,72 @@ export function AdminDashboard({
                 </select>
               </div>
 
+              {/* قائمة موعد انتهاء التقديم (الإغلاق النهائي التلقائي للموقع) */}
+              <div className="space-y-2 pt-0.5">
+                <label
+                  htmlFor="adminDeadlinePreset"
+                  className="block text-xs font-semibold text-slate-300 flex items-center gap-1.5"
+                >
+                  <Clock className="w-3.5 h-3.5 text-amber-300" />
+                  <span>موعد انتهاء رابط التقديم (إغلاق نهائي)</span>
+                </label>
+                <select
+                  id="adminDeadlinePreset"
+                  value={deadlinePreset}
+                  onChange={(e) => {
+                    const nextPreset = e.target.value as DeadlinePresetKey;
+                    setDeadlinePreset(nextPreset);
+                    if (nextPreset === 'custom' && !customDeadlineInput) {
+                      setCustomDeadlineInput(
+                        toDateTimeLocalInputValue(Date.now() + 24 * 60 * 60 * 1000)
+                      );
+                    }
+                  }}
+                  className="w-full min-h-[40px] bg-obsidian-900/95 border border-white/10 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                >
+                  {DEADLINE_PRESET_OPTIONS.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+
+                {deadlinePreset === 'custom' && (
+                  <div>
+                    <label htmlFor="adminCustomDeadlineInput" className="sr-only">
+                      تاريخ ووقت انتهاء التقديم المحدد
+                    </label>
+                    <input
+                      id="adminCustomDeadlineInput"
+                      type="datetime-local"
+                      dir="ltr"
+                      value={customDeadlineInput}
+                      onChange={(e) => setCustomDeadlineInput(e.target.value)}
+                      className="w-full min-h-[40px] bg-obsidian-900/95 border border-amber-400/35 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-amber-400 text-left"
+                    />
+                  </div>
+                )}
+
+                {effectiveTask.deadlineAt ? (
+                  <div
+                    className={`rounded-xl px-3 py-2 border text-[11px] flex flex-wrap items-center justify-between gap-1 ${
+                      expired
+                        ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                        : 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                    }`}
+                  >
+                    <span className="font-bold">
+                      {expired
+                        ? `انتهى في ${formatDeadlineDateTime(effectiveTask.deadlineAt)}`
+                        : `الموعد الحالي: ${formatDeadlineDateTime(effectiveTask.deadlineAt)}`}
+                    </span>
+                    <span className="font-extrabold tabular-nums">
+                      {formatRemainingCountdown(effectiveTask.deadlineAt, nowMs)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+
               <div className="flex items-center justify-between gap-2 pt-1">
                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer min-h-[40px]">
                   <input
@@ -782,7 +949,7 @@ export function AdminDashboard({
                   disabled={isBusy}
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0"
                 >
-                  {applyToAll ? 'تعميم على الكل' : 'حفظ للشعبة'}
+                  {applyToAll ? 'حفظ وتعميم للكل' : 'حفظ الإعدادات'}
                 </button>
               </div>
             </form>
@@ -856,7 +1023,7 @@ export function AdminDashboard({
 
         {/* مساحة العمل الرئيسية (ثانياً: المجموعات وتثبيتها · ثالثاً: إدارة قوائم وطلبة الشعبة) */}
         <div className="lg:col-span-8 space-y-4">
-          {/* ثانياً: مجموعات الشعبة (منسدلة داخل زر + تثبيت مجموعة رئيسية) */}
+          {/* ثانياً: مجموعات الشعبة (منسدلة داخل زر + تثبيت + تصفير سريع وتصدير) */}
           <section className="glass-card rounded-[24px] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -873,6 +1040,46 @@ export function AdminDashboard({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onExportExcel}
+                  title="تصدير سريع إلى Excel"
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/30 text-emerald-200 text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenReportPreview}
+                  title="معاينة وطباعة PDF سريعة"
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-indigo-200 text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+
+                {allGroups.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-expanded={showResetGroupsConfirm}
+                    onClick={() => {
+                      setResetScope(sortedGroups.length > 0 ? selectedSection : 'ALL');
+                      setShowResetGroupsConfirm((v) => !v);
+                    }}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 ${
+                      showResetGroupsConfirm
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>تصفير المجموعات</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   aria-expanded={showPinBuilder}
@@ -916,6 +1123,89 @@ export function AdminDashboard({
                 </button>
               </div>
             </div>
+
+            {/* لوحة تأكيد تصفير وحل جميع المجموعات بطريقة سريعة وآمنة */}
+            {showResetGroupsConfirm && allGroups.length > 0 && (
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/35 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-extrabold text-rose-200 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>تصفير وحل المجموعات وإرجاع الطلبة لقائمة غير المنضمين</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-300 mt-1">
+                      تبقى أسماء الطلبة وإيميلاتهم محفوظة بالكامل، وتُحذف المجموعات المشكلة فقط لتبدأ جولة تشكيل جديدة فوراً.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={sortedGroups.length === 0}
+                    onClick={() => setResetScope(selectedSection)}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors disabled:opacity-40 ${
+                      resetScope !== 'ALL'
+                        ? 'bg-rose-600 border-rose-400 text-white'
+                        : 'bg-obsidian-950/75 border-white/10 text-slate-200 hover:bg-white/5'
+                    }`}
+                  >
+                    تصفير {getSectionLabel(selectedSection)} فقط ({sortedGroups.length} مجموعة)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResetScope('ALL')}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors ${
+                      resetScope === 'ALL'
+                        ? 'bg-rose-600 border-rose-400 text-white'
+                        : 'bg-obsidian-950/75 border-white/10 text-slate-200 hover:bg-white/5'
+                    }`}
+                  >
+                    تصفير جميع الشعب بالكامل ({allGroups.length} مجموعة)
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reopenAfterReset}
+                      onChange={(e) => setReopenAfterReset(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-500 rounded"
+                    />
+                    <span>إعادة فتح التسجيل تلقائياً بعد التصفير</span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowResetGroupsConfirm(false)}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-slate-200"
+                    >
+                      تراجع
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        isBusy ||
+                        (resetScope === 'ALL' ? allGroups.length === 0 : sortedGroups.length === 0)
+                      }
+                      onClick={async () => {
+                        await onResetGroups(resetScope, reopenAfterReset);
+                        setShowResetGroupsConfirm(false);
+                      }}
+                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-45 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>
+                        تأكيد التصفير (
+                        {resetScope === 'ALL' ? allGroups.length : sortedGroups.length})
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* منشئ وتثبيت المجموعة الرئيسية من قائمة الطلبة */}
             {showPinBuilder && (

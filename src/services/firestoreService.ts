@@ -208,6 +208,10 @@ export function subscribeAllSectionTasks(
               subject: String(data.subject ?? fallback.subject),
               type: (data.type as WorkType) ?? fallback.type,
               isOpen: Boolean(data.isOpen),
+              deadlineAt:
+                typeof data.deadlineAt === 'number' && Number.isFinite(data.deadlineAt) && data.deadlineAt > 0
+                  ? data.deadlineAt
+                  : null,
             };
           } else {
             delete tasksMap[code];
@@ -234,6 +238,10 @@ export function subscribeAllSectionTasks(
             subject: String(data.subject ?? fallback.subject),
             type: (data.type as WorkType) ?? fallback.type,
             isOpen: Boolean(data.isOpen),
+            deadlineAt:
+              typeof data.deadlineAt === 'number' && Number.isFinite(data.deadlineAt) && data.deadlineAt > 0
+                ? data.deadlineAt
+                : null,
           };
         } else {
           legacyTaskD = null;
@@ -411,6 +419,7 @@ export async function initializeSectionPortal(
       subject: task.subject,
       type: task.type,
       isOpen: task.isOpen,
+      deadlineAt: null,
       updatedAt: serverTimestamp(),
     };
     batch.set(doc(db, 'settings', getActiveTaskDocId(code)), payload);
@@ -447,6 +456,10 @@ export async function saveActiveTask(
 ): Promise<void> {
   const targetCodes = applyToAllSections ? SECTION_CODES : [task.sectionCode];
   const path = applyToAllSections ? 'settings/all' : `settings/${getActiveTaskDocId(task.sectionCode)}`;
+  const normalizedDeadline =
+    typeof task.deadlineAt === 'number' && Number.isFinite(task.deadlineAt) && task.deadlineAt > 0
+      ? Math.round(task.deadlineAt)
+      : null;
 
   try {
     const batch = writeBatch(db);
@@ -458,6 +471,7 @@ export async function saveActiveTask(
         subject: task.subject.trim().slice(0, 80),
         type: task.type,
         isOpen: task.isOpen,
+        deadlineAt: normalizedDeadline,
         updatedAt: serverTimestamp(),
       };
       batch.set(doc(db, 'settings', getActiveTaskDocId(code)), payload);
@@ -1397,7 +1411,13 @@ export async function autoDistributeInFirestore(
     sectionCode,
     subject: activeTask.subject,
     type: activeTask.type,
-    isOpen: false,
+    isOpen: activeTask.isOpen,
+    deadlineAt:
+      typeof activeTask.deadlineAt === 'number' &&
+      Number.isFinite(activeTask.deadlineAt) &&
+      activeTask.deadlineAt > 0
+        ? Math.round(activeTask.deadlineAt)
+        : null,
     updatedAt: serverTimestamp(),
   };
 
@@ -1892,6 +1912,74 @@ export async function adminPinGroupInFirestore(
     return plan.groupName;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `groups/${groupId}`);
+  }
+}
+
+export async function adminResetGroupsInFirestore(
+  targetSection: SectionCode | 'ALL',
+  groups: Group[],
+  reopenRegistration = true,
+  sectionTasks: Partial<Record<SectionCode, ActiveTask>> = {}
+): Promise<number> {
+  const targetGroups =
+    targetSection === 'ALL'
+      ? groups
+      : groups.filter((g) => g.section === targetSection);
+
+  const targetCodes = targetSection === 'ALL' ? SECTION_CODES : [targetSection];
+
+  let batch: WriteBatch = writeBatch(db);
+  let opCount = 0;
+  const flushIfNeeded = async (force = false) => {
+    if (opCount === 0) return;
+    if (force || opCount >= 320) {
+      await batch.commit();
+      batch = writeBatch(db);
+      opCount = 0;
+    }
+  };
+
+  try {
+    for (const grp of targetGroups) {
+      batch.delete(doc(db, 'groups', grp.id));
+      opCount++;
+      await flushIfNeeded(false);
+    }
+
+    if (reopenRegistration) {
+      const now = Date.now();
+      for (const code of targetCodes) {
+        const current = sectionTasks[code] ?? createDefaultTaskForSection(code);
+        const keepFutureDeadline =
+          typeof current.deadlineAt === 'number' &&
+          Number.isFinite(current.deadlineAt) &&
+          current.deadlineAt > now
+            ? Math.round(current.deadlineAt)
+            : null;
+        const payload = {
+          stage: current.stage.trim().slice(0, 60),
+          section: getSectionLabel(code),
+          sectionCode: code,
+          subject: current.subject.trim().slice(0, 80),
+          type: current.type,
+          isOpen: true,
+          deadlineAt: keepFutureDeadline,
+          updatedAt: serverTimestamp(),
+        };
+        batch.set(doc(db, 'settings', getActiveTaskDocId(code)), payload);
+        opCount++;
+        if (code === 'D') {
+          batch.set(doc(db, 'settings', 'activeTask'), payload);
+          opCount++;
+        }
+        await flushIfNeeded(false);
+      }
+    }
+
+    await flushIfNeeded(true);
+    return targetGroups.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'groups');
   }
 }
 

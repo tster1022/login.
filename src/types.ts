@@ -41,6 +41,7 @@ export interface ActiveTask {
   subject: string;
   type: WorkType;
   isOpen: boolean;
+  deadlineAt?: number | null;
 }
 
 export interface RosterAccess {

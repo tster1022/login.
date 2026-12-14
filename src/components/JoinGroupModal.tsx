@@ -9,6 +9,7 @@ interface JoinGroupModalProps {
   onClose: () => void;
   section: string;
   isRegistrationOpen: boolean;
+  isBusy?: boolean;
   groups: Group[];
   students: Student[];
   pendingGroupId?: string;
@@ -22,6 +23,7 @@ export function JoinGroupModal({
   onClose,
   section,
   isRegistrationOpen,
+  isBusy = false,
   groups,
   students,
   pendingGroupId,
@@ -63,11 +65,12 @@ export function JoinGroupModal({
           <p className="text-xs text-slate-300 mb-4">كن المبادر وأنشئ المجموعة الأولى ({sectionCode}-1) الآن.</p>
           <button
             type="button"
+            disabled={!isRegistrationOpen || isBusy}
             onClick={() => {
               onClose();
               onSwitchToCreate();
             }}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-bold transition-colors"
           >
             إنشاء مجموعة {sectionCode}-1
           </button>
@@ -115,8 +118,9 @@ export function JoinGroupModal({
                     {isPending ? (
                       <button
                         type="button"
+                        disabled={!isRegistrationOpen || isBusy}
                         onClick={() => onCancelRequest(grp.id)}
-                        className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-bold hover:bg-amber-500/25 transition-colors"
+                        className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-bold hover:bg-amber-500/25 disabled:opacity-45 transition-colors"
                       >
                         قيد الانتظار (إلغاء)
                       </button>
@@ -127,11 +131,11 @@ export function JoinGroupModal({
                     ) : (
                       <button
                         type="button"
-                        disabled={!isRegistrationOpen}
+                        disabled={!isRegistrationOpen || isBusy}
                         onClick={() => onRequestJoin(grp.id)}
                         className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
                       >
-                        طلب انضمام
+                        {isRegistrationOpen ? 'طلب انضمام' : 'مغلق'}
                       </button>
                     )}
                   </div>

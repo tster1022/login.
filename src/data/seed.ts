@@ -11,6 +11,7 @@ export function createDefaultTaskForSection(sectionCode: SectionCode): ActiveTas
     subject: 'مقاومة المواد',
     type: 'مشروع بروجكت',
     isOpen: true,
+    deadlineAt: null,
   };
 }
 

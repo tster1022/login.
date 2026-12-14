@@ -33,4 +33,6 @@ test('security rules enforce whitelist participation across sections A, B, C, D,
   assert.match(rulesText, /isValidGroup\(incoming\(\)\)/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
   assert.match(rulesText, /in existing\(\)\.sentInvites/);
+  assert.match(rulesText, /isTaskDocOpen\(/);
+  assert.match(rulesText, /request\.time\.toMillis\(\) < taskData\.deadlineAt/);
 });

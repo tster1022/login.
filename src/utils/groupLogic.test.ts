@@ -3,17 +3,23 @@ import assert from 'node:assert/strict';
 import { MAX_GROUPS, MAX_MEMBERS_PER_GROUP } from '../data/seed';
 import type { Group, Student } from '../types';
 import {
+  formatRemainingCountdown,
+  fromDateTimeLocalInputValue,
   getNextAvailableGroupName,
+  getRemainingTimeParts,
   getSectionLabel,
   getStudentByUid,
   getStudentGroup,
   getUnassignedStudents,
   inferAuthTypeFromEmail,
+  isTaskEffectivelyOpen,
+  isTaskExpired,
   normalizeArabicText,
   normalizeSectionCode,
   planAutoDistribution,
   planPinGroup,
   sortGroupsByNumber,
+  toDateTimeLocalInputValue,
 } from './groupLogic';
 import { BUNDLED_OFFICIAL_ROSTER } from '../data/bundledRoster';
 import { BUNDLED_PUBLIC_ROSTER } from '../data/bundledPublicRoster';
@@ -115,3 +121,26 @@ test('planPinGroup pins 1-4 students, cleans up old groups, and enforces max 4 m
     planPinGroup(sampleStudents.slice(0, 5), 'st_01', 'D', sampleGroups, sampleStudents)
   );
 });
+
+test('deadline expiration helpers lock registration automatically after deadlineAt', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(isTaskEffectivelyOpen({ isOpen: true, deadlineAt: null }, now), true);
+  assert.equal(isTaskEffectivelyOpen({ isOpen: false, deadlineAt: now + 60_000 }, now), false);
+  assert.equal(isTaskEffectivelyOpen({ isOpen: true, deadlineAt: now + 65_000 }, now), true);
+  assert.equal(isTaskExpired({ deadlineAt: now + 65_000 }, now), false);
+
+  // At exact deadline or after -> permanently expired
+  assert.equal(isTaskExpired({ deadlineAt: now }, now), true);
+  assert.equal(isTaskEffectivelyOpen({ isOpen: true, deadlineAt: now }, now), false);
+  assert.equal(isTaskEffectivelyOpen({ isOpen: true, deadlineAt: now - 1000 }, now), false);
+
+  const parts = getRemainingTimeParts(now + 90_061_000, now);
+  assert.deepEqual(parts, { expired: false, days: 1, hours: 1, minutes: 1, seconds: 1 });
+  assert.equal(formatRemainingCountdown(now - 500, now), 'انتهى الموعد نهائياً');
+
+  const inputVal = toDateTimeLocalInputValue(now);
+  assert.equal(typeof inputVal, 'string');
+  assert.ok(inputVal.includes('T'));
+  assert.equal(fromDateTimeLocalInputValue(''), null);
+});
+

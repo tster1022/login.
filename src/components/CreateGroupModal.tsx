@@ -9,6 +9,7 @@ interface CreateGroupModalProps {
   onClose: () => void;
   section: string;
   isRegistrationOpen: boolean;
+  isBusy?: boolean;
   nextGroupName: string | null;
   student: Student;
   onCreateGroup: (uniId: string, phone: string) => void;
@@ -20,6 +21,7 @@ export function CreateGroupModal({
   onClose,
   section,
   isRegistrationOpen,
+  isBusy = false,
   nextGroupName,
   student,
   onCreateGroup,
@@ -130,11 +132,11 @@ export function CreateGroupModal({
 
             <button
               type="submit"
-              disabled={!isRegistrationOpen}
+              disabled={!isRegistrationOpen || isBusy}
               className="w-full min-h-[52px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-extrabold text-sm py-3.5 transition-colors flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>تأكيد وإنشاء المجموعة ({nextGroupName})</span>
+              <span>{isRegistrationOpen ? `تأكيد وإنشاء المجموعة (${nextGroupName})` : 'التسجيل مغلق حالياً'}</span>
             </button>
           </form>
         </>

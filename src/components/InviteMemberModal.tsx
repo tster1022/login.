@@ -10,6 +10,7 @@ interface InviteMemberModalProps {
   group: Group | null;
   students: Student[];
   groups: Group[];
+  isBusy?: boolean;
   onSendInvite: (groupId: string, studentId: string) => void;
   onCancelInvite: (groupId: string, studentId: string) => void;
 }
@@ -20,6 +21,7 @@ export function InviteMemberModal({
   group,
   students,
   groups,
+  isBusy = false,
   onSendInvite,
   onCancelInvite,
 }: InviteMemberModalProps) {
@@ -96,16 +98,18 @@ export function InviteMemberModal({
                 {isInvited ? (
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onCancelInvite(group.id, st.id)}
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-bold shrink-0 transition-colors"
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-bold shrink-0 disabled:opacity-45 transition-colors"
                   >
                     إلغاء الدعوة
                   </button>
                 ) : (
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onSendInvite(group.id, st.id)}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 transition-colors"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-bold shrink-0 transition-colors"
                   >
                     إرسال دعوة
                   </button>

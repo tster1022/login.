@@ -9,6 +9,7 @@ import { InviteMemberModal } from './components/InviteMemberModal';
 import { JoinGroupModal } from './components/JoinGroupModal';
 import { LoginView } from './components/LoginView';
 import { OfficialReportModal } from './components/OfficialReportModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { RepDashboard } from './components/RepDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 import { ToastContainer } from './components/ToastContainer';
@@ -26,6 +27,7 @@ import {
   adminMoveStudentInFirestore,
   adminMoveStudentsSectionInFirestore,
   adminPinGroupInFirestore,
+  adminResetGroupsInFirestore,
   adminSetGroupLeaderInFirestore,
   adminUnlinkStudentInFirestore,
   adminUpdateStudentInFirestore,
@@ -78,6 +80,7 @@ import {
   getStudentByUid,
   getStudentGroup,
   getStudentPendingGroup,
+  isTaskEffectivelyOpen,
 } from './utils/groupLogic';
 
 export default function App() {
@@ -102,6 +105,7 @@ export default function App() {
   const [rosterChecked, setRosterChecked] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [activeModal, setActiveModal] = useState<
     | { type: 'none' }
@@ -114,6 +118,27 @@ export default function App() {
   const autoClaimedUidRef = useRef<string | null>(null);
   const participantSyncedKeyRef = useRef<string | null>(null);
   const autoRosterSyncedRef = useRef(false);
+
+  // Live 1-second timer only while at least one section has an upcoming deadline
+  const hasUpcomingDeadline = useMemo(
+    () =>
+      Object.values(sectionTasks).some(
+        (task) =>
+          Boolean(task?.isOpen) &&
+          typeof task?.deadlineAt === 'number' &&
+          task.deadlineAt > nowMs - 2000
+      ),
+    [sectionTasks, nowMs]
+  );
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    if (!hasUpcomingDeadline) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasUpcomingDeadline]);
 
   const showToast = (message: string, type: ToastType = 'info') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -470,6 +495,13 @@ export default function App() {
           ? getSectionLabel(myStudent.section)
           : DEFAULT_ACTIVE_TASK.stage;
 
+  const handleChangeView = (nextView: AppActiveView) => {
+    if (nextView === 'student' && isAdmin) {
+      setViewerSection(selectedAdminSection);
+    }
+    setActiveView(nextView);
+  };
+
   return (
     <>
       <div className="min-h-screen flex flex-col pb-12 relative print:hidden">
@@ -484,11 +516,12 @@ export default function App() {
           isSignedIn={Boolean(user)}
           staffRole={staffRole?.role ?? null}
           activeView={activeView}
-          onChangeView={setActiveView}
+          onChangeView={handleChangeView}
           onSignOut={handleSignOut}
         />
 
         <ToastContainer toasts={toasts} />
+        <OfflineIndicator />
 
         <main className="relative z-10 flex-1 w-full px-4 pt-5">
           {!authReady ? (
@@ -520,6 +553,7 @@ export default function App() {
               allGroups={groups}
               staffAccessMap={staffAccessMap}
               isBusy={isBusy}
+              nowMs={nowMs}
               onInitializePortal={(section, includeRoster) =>
                 runMutation(
                   () => initializeSectionPortal(section, includeRoster),
@@ -530,10 +564,55 @@ export default function App() {
                 runMutation(
                   () => saveActiveTask(task, applyToAllSections),
                   applyToAllSections
-                    ? 'تم تعميم المادة وإعدادات التسجيل على جميع الشعب بنجاح'
-                    : `تم تحديث مادة ${getSectionLabel(task.sectionCode)} بنجاح`
+                    ? 'تم تعميم المادة وإعدادات التسجيل وموعد الانتهاء على جميع الشعب'
+                    : `تم حفظ إعدادات ${getSectionLabel(task.sectionCode)} بنجاح`
                 )
               }
+              onToggleTaskOpen={async (section, nextOpen, applyToAllSections) => {
+                const current = sectionTasks[section] ?? createDefaultTaskForSection(section);
+                const clearExpiredDeadline =
+                  nextOpen &&
+                  typeof current.deadlineAt === 'number' &&
+                  current.deadlineAt <= Date.now()
+                    ? null
+                    : current.deadlineAt ?? null;
+                await runMutation(
+                  () =>
+                    saveActiveTask(
+                      {
+                        ...current,
+                        sectionCode: section,
+                        section: getSectionLabel(section),
+                        isOpen: nextOpen,
+                        deadlineAt: clearExpiredDeadline,
+                      },
+                      applyToAllSections
+                    ),
+                  nextOpen
+                    ? applyToAllSections
+                      ? 'تم فتح التسجيل لجميع الشعب فوراً'
+                      : `تم فتح التسجيل في ${getSectionLabel(section)} فوراً`
+                    : applyToAllSections
+                      ? 'تم إغلاق التسجيل في جميع الشعب فوراً'
+                      : `تم إغلاق التسجيل في ${getSectionLabel(section)}`
+                );
+              }}
+              onResetGroups={async (scope, reopenRegistration) => {
+                await runMutation(async () => {
+                  const deletedCount = await adminResetGroupsInFirestore(
+                    scope,
+                    groups,
+                    reopenRegistration,
+                    sectionTasks
+                  );
+                  showToast(
+                    scope === 'ALL'
+                      ? `تم تصفير وحل جميع المجموعات (${deletedCount} مجموعة) في كل الشعب`
+                      : `تم تصفير وحل مجموعات ${getSectionLabel(scope)} (${deletedCount} مجموعة)`,
+                    'success'
+                  );
+                });
+              }}
               onAddStudent={(name, section, email, uniId) =>
                 runMutation(
                   () => addRosterStudent(name, section, email, uniId, '', students),
@@ -683,6 +762,7 @@ export default function App() {
               students={repSectionStudents}
               groups={repSectionGroups}
               isBusy={isBusy}
+              nowMs={nowMs}
               onAddStudentToSection={async (name, email, uniId) => {
                 await runMutation(
                   () => repAddStudentInFirestore(name, email, repSection, students, uniId),
@@ -698,6 +778,8 @@ export default function App() {
               students={studentSectionStudents}
               groups={studentSectionGroups}
               activeTask={studentActiveTask}
+              isBusy={isBusy}
+              nowMs={nowMs}
               onOpenJoinModal={() => setActiveModal({ type: 'join' })}
               onOpenCreateModal={() => setActiveModal({ type: 'create' })}
               onOpenInviteModal={(groupId) => setActiveModal({ type: 'invite', groupId })}
@@ -752,6 +834,7 @@ export default function App() {
               students={students}
               groups={groups}
               isPausedAccount={isPausedAccount}
+              nowMs={nowMs}
             />
           )}
         </main>
@@ -762,7 +845,8 @@ export default function App() {
               isOpen={activeModal.type === 'join'}
               onClose={() => setActiveModal({ type: 'none' })}
               section={studentActiveTask.section}
-              isRegistrationOpen={studentActiveTask.isOpen}
+              isRegistrationOpen={isTaskEffectivelyOpen(studentActiveTask, nowMs)}
+              isBusy={isBusy}
               groups={studentSectionGroups}
               students={studentSectionStudents}
               pendingGroupId={pendingGroup?.id}
@@ -789,7 +873,8 @@ export default function App() {
               isOpen={activeModal.type === 'create'}
               onClose={() => setActiveModal({ type: 'none' })}
               section={studentActiveTask.section}
-              isRegistrationOpen={studentActiveTask.isOpen}
+              isRegistrationOpen={isTaskEffectivelyOpen(studentActiveTask, nowMs)}
+              isBusy={isBusy}
               nextGroupName={nextGroupName}
               student={myStudent}
               onCreateGroup={(uniId, phone) => {
@@ -813,6 +898,7 @@ export default function App() {
               group={inviteTargetGroup}
               students={studentSectionStudents}
               groups={studentSectionGroups}
+              isBusy={isBusy}
               onSendInvite={(groupId, targetId) => {
                 const grp = studentSectionGroups.find((g) => g.id === groupId);
                 if (!grp) return;

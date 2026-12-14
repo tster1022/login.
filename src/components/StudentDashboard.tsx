@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Crown,
   FolderKanban,
@@ -20,6 +21,8 @@ import {
 import { MAX_GROUPS, MAX_MEMBERS_PER_GROUP } from '../data/seed';
 import type { ActiveTask, Group, Student } from '../types';
 import {
+  formatDeadlineDateTime,
+  formatRemainingCountdown,
   getNextAvailableGroupName,
   getStudentById,
   getStudentGroup,
@@ -27,6 +30,8 @@ import {
   getStudentInvites,
   getStudentPendingGroup,
   getUnassignedStudents,
+  isTaskEffectivelyOpen,
+  isTaskExpired,
   sortGroupsByNumber,
 } from '../utils/groupLogic';
 
@@ -35,6 +40,8 @@ interface StudentDashboardProps {
   students: Student[];
   groups: Group[];
   activeTask: ActiveTask;
+  isBusy?: boolean;
+  nowMs?: number;
   onOpenJoinModal: () => void;
   onOpenCreateModal: () => void;
   onOpenInviteModal: (groupId: string) => void;
@@ -50,6 +57,8 @@ export function StudentDashboard({
   students,
   groups,
   activeTask,
+  isBusy = false,
+  nowMs = Date.now(),
   onOpenJoinModal,
   onOpenCreateModal,
   onOpenInviteModal,
@@ -60,6 +69,11 @@ export function StudentDashboard({
   onCopyGroupCode,
 }: StudentDashboardProps) {
   const [showSectionSummaryOnMobile, setShowSectionSummaryOnMobile] = useState(false);
+
+  const effectivelyOpen = isTaskEffectivelyOpen(activeTask, nowMs);
+  const expired = isTaskExpired(activeTask, nowMs);
+  const remainingLabel = formatRemainingCountdown(activeTask.deadlineAt, nowMs);
+  const deadlineFormatted = formatDeadlineDateTime(activeTask.deadlineAt);
 
   const myGroup = getStudentGroup(groups, student.id);
   const pendingGroup = getStudentPendingGroup(groups, student.id);
@@ -110,13 +124,13 @@ export function StudentDashboard({
             </div>
           </div>
 
-          <div className="mt-4 rounded-2xl bg-obsidian-900/75 border border-indigo-400/25 p-4">
-            <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="mt-4 rounded-2xl bg-obsidian-900/75 border border-indigo-400/25 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>المادة المطلوبة لليوم</span>
               </span>
-              {activeTask.isOpen ? (
+              {effectivelyOpen ? (
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>التسجيل مفتوح</span>
@@ -124,7 +138,7 @@ export function StudentDashboard({
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300">
                   <Lock className="w-3.5 h-3.5" />
-                  <span>التسجيل مغلق</span>
+                  <span>{expired ? 'انتهى موعد التقديم نهائياً' : 'التسجيل مغلق'}</span>
                 </span>
               )}
             </div>
@@ -143,11 +157,36 @@ export function StudentDashboard({
                 {groups.length}/{MAX_GROUPS} مجموعات
               </span>
             </div>
+
+            {activeTask.deadlineAt ? (
+              <div
+                className={`rounded-xl px-3 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  expired
+                    ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                    : effectivelyOpen
+                      ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                      : 'bg-white/5 border-white/10 text-slate-300'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 font-bold">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {expired
+                      ? 'أُغلق رابط التقديم بشكل نهائي'
+                      : `ينتهي التقديم: ${deadlineFormatted}`}
+                  </span>
+                </span>
+                <span className="font-extrabold tabular-nums">
+                  {expired ? deadlineFormatted : `متبقي: ${remainingLabel}`}
+                </span>
+              </div>
+            ) : null}
           </div>
         </section>
 
         {/* إشعار الدعوات الواردة */}
         {!myGroup &&
+          effectivelyOpen &&
           myInvites.map((invGrp) => {
             const leader = getStudentById(students, invGrp.leaderId);
             return (
@@ -172,17 +211,19 @@ export function StudentDashboard({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onRespondToInvite(invGrp.id, true)}
                     aria-label={`قبول دعوة ${invGrp.name}`}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap transition-colors"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs font-bold whitespace-nowrap transition-colors"
                   >
                     قبول
                   </button>
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onRespondToInvite(invGrp.id, false)}
                     aria-label={`رفض دعوة ${invGrp.name}`}
-                    className="min-h-[44px] px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-bold whitespace-nowrap transition-colors"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-45 text-slate-200 text-xs font-bold whitespace-nowrap transition-colors"
                   >
                     رفض
                   </button>
@@ -197,13 +238,16 @@ export function StudentDashboard({
             <p className="text-xs font-bold text-amber-200 truncate">
               طلبك للانضمام إلى <span className="text-white font-extrabold">{pendingGroup.name}</span> بانتظار موافقة القائد
             </p>
-            <button
-              type="button"
-              onClick={() => onCancelJoinRequest(pendingGroup.id)}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-obsidian-900/90 text-amber-200 hover:text-white text-xs font-bold shrink-0 border border-amber-400/25 transition-colors"
-            >
-              إلغاء الطلب
-            </button>
+            {effectivelyOpen && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onCancelJoinRequest(pendingGroup.id)}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-obsidian-900/90 text-amber-200 hover:text-white disabled:opacity-45 text-xs font-bold shrink-0 border border-amber-400/25 transition-colors"
+              >
+                إلغاء الطلب
+              </button>
+            )}
           </section>
         )}
 
@@ -213,7 +257,8 @@ export function StudentDashboard({
             group={myGroup}
             currentStudentId={student.id}
             students={students}
-            isRegistrationOpen={activeTask.isOpen}
+            isRegistrationOpen={effectivelyOpen}
+            isBusy={isBusy}
             onOpenInviteModal={() => onOpenInviteModal(myGroup.id)}
             onRespondToJoinRequest={onRespondToJoinRequest}
             onLeaveGroup={() => onLeaveGroup(myGroup.id)}
@@ -228,7 +273,7 @@ export function StudentDashboard({
             >
               <span className="flex items-center gap-2 whitespace-nowrap">
                 <Users className="w-5 h-5 text-sky-400" />
-                <span>انضمام لمجموعة</span>
+                <span>{effectivelyOpen ? 'انضمام لمجموعة' : 'استعراض المجموعات'}</span>
               </span>
               <span className="text-xs font-semibold text-slate-300 tabular-nums">
                 {groups.length} مجموعات مسجلة
@@ -237,7 +282,7 @@ export function StudentDashboard({
 
             <button
               type="button"
-              disabled={!activeTask.isOpen}
+              disabled={!effectivelyOpen || isBusy}
               onClick={onOpenCreateModal}
               className="min-h-[68px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white font-extrabold text-sm px-3 py-3 flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
             >
@@ -246,7 +291,11 @@ export function StudentDashboard({
                 <span>إنشاء مجموعة</span>
               </span>
               <span className="text-xs font-semibold text-indigo-100 tabular-nums">
-                تلقائي ({nextGroupName || 'مكتمل'})
+                {effectivelyOpen
+                  ? `تلقائي (${nextGroupName || 'مكتمل'})`
+                  : expired
+                    ? 'انتهى التقديم نهائياً'
+                    : 'التسجيل مغلق'}
               </span>
             </button>
           </section>
@@ -345,6 +394,7 @@ interface GroupMembershipCardProps {
   currentStudentId: string;
   students: Student[];
   isRegistrationOpen: boolean;
+  isBusy?: boolean;
   onOpenInviteModal: () => void;
   onRespondToJoinRequest: (groupId: string, targetStudentId: string, accept: boolean) => void;
   onLeaveGroup: () => void;
@@ -356,6 +406,7 @@ function GroupMembershipCard({
   currentStudentId,
   students,
   isRegistrationOpen,
+  isBusy = false,
   onOpenInviteModal,
   onRespondToJoinRequest,
   onLeaveGroup,
@@ -455,7 +506,7 @@ function GroupMembershipCard({
         })}
       </div>
 
-      {isLeader && group.pendingRequests.length > 0 && (
+      {isLeader && group.pendingRequests.length > 0 && isRegistrationOpen && (
         <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
           <p className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5 tabular-nums">
             <BellRing className="w-3.5 h-3.5" />
@@ -478,19 +529,21 @@ function GroupMembershipCard({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onRespondToJoinRequest(group.id, reqId, true)}
                     aria-label={`قبول ${reqName}`}
                     title="قبول"
-                    className="min-h-[40px] min-w-[40px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center transition-colors"
+                    className="min-h-[40px] min-w-[40px] rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white flex items-center justify-center transition-colors"
                   >
                     <Check className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => onRespondToJoinRequest(group.id, reqId, false)}
                     aria-label={`رفض ${reqName}`}
                     title="رفض"
-                    className="min-h-[40px] min-w-[40px] rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 flex items-center justify-center transition-colors"
+                    className="min-h-[40px] min-w-[40px] rounded-full bg-rose-500/20 hover:bg-rose-500/30 disabled:opacity-45 border border-rose-400/30 text-rose-200 flex items-center justify-center transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>

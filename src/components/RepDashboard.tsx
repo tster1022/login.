@@ -15,10 +15,13 @@ import { createDefaultTaskForSection, MAX_MEMBERS_PER_GROUP } from '../data/seed
 import type { ActiveTask, Group, SectionCode, Student } from '../types';
 import { isValidEmailAddress } from '../utils/csvRoster';
 import {
+  formatRemainingCountdown,
   getSectionLabel,
   getStudentById,
   getStudentGroup,
   getUnassignedStudents,
+  isTaskEffectivelyOpen,
+  isTaskExpired,
   normalizeArabicText,
   sortGroupsByNumber,
 } from '../utils/groupLogic';
@@ -29,6 +32,7 @@ interface RepDashboardProps {
   students: Student[];
   groups: Group[];
   isBusy: boolean;
+  nowMs?: number;
   onAddStudentToSection: (name: string, email: string, uniId: string) => Promise<void>;
   onExportExcel: () => void;
   onOpenReportPreview: () => void;
@@ -40,6 +44,7 @@ export function RepDashboard({
   students,
   groups,
   isBusy,
+  nowMs = Date.now(),
   onAddStudentToSection,
   onExportExcel,
   onOpenReportPreview,
@@ -50,6 +55,9 @@ export function RepDashboard({
   const [searchQuery, setSearchQuery] = useState('');
 
   const effectiveTask = activeTask ?? createDefaultTaskForSection(repSection);
+  const effectivelyOpen = isTaskEffectivelyOpen(effectiveTask, nowMs);
+  const expired = isTaskExpired(effectiveTask, nowMs);
+  const remainingLabel = formatRemainingCountdown(effectiveTask.deadlineAt, nowMs);
   const sectionLabel = getSectionLabel(repSection);
   const sortedGroups = useMemo(() => sortGroupsByNumber(groups), [groups]);
   const allowedStudents = useMemo(
@@ -101,7 +109,13 @@ export function RepDashboard({
               </h1>
               <p className="text-xs text-slate-300 mt-0.5">
                 المادة: {effectiveTask.subject} ({effectiveTask.type}) ·{' '}
-                {effectiveTask.isOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق'}
+                {effectivelyOpen
+                  ? effectiveTask.deadlineAt
+                    ? `التسجيل مفتوح (متبقي: ${remainingLabel})`
+                    : 'التسجيل مفتوح'
+                  : expired
+                    ? 'انتهى موعد التقديم نهائياً'
+                    : 'التسجيل مغلق'}
               </p>
             </div>
           </div>
